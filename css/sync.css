@@ -1,0 +1,16 @@
+/* Dropbox sync: status indicator and PIN reset link. Scoped to .ted-sync* and .ted-pin-forgot. */
+.ted-sync { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--ted-muted); font-family: var(--ted-sans); font-size: 12px; transition: background .15s, color .15s; flex: none; }
+.ted-sync[hidden] { display: none; }
+.ted-sync:hover, .ted-sync:active { background: rgba(60, 40, 20, .08); }
+.ted-sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #b9ad9a; transition: background .25s; }
+.ted-sync[data-state="synced"] .ted-sync-dot { background: var(--ted-app); }
+.ted-sync[data-state="syncing"] .ted-sync-dot { background: var(--ted-pol); animation: ted-sync-pulse 1s ease-in-out infinite; }
+.ted-sync[data-state="offline"] .ted-sync-dot { background: #8a7c6e; }
+.ted-sync[data-state="error"] { color: var(--ted-kannan); }
+.ted-sync[data-state="error"] .ted-sync-dot { background: var(--ted-kannan); }
+@keyframes ted-sync-pulse { 50% { opacity: .35; transform: scale(.8); } }
+.ted-pin-forgot { font-size: 13px; color: var(--ted-zendya) !important; text-decoration: underline; text-underline-offset: 2px; }
+.ted-pin-forgot[hidden] { display: none; }
+.ted-dlg-actions { gap: 8px; }
+@media (max-width: 640px) { .ted-sync { padding: 0 6px; } .ted-sync-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .ted-sync-dot { animation: none !important; } }

@@ -163,7 +163,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-cover-open:hover { background: var(--ted-ink); color: var(--ted-paper); }
 .ted-cover-open:active { transform: scale(.97); }
 .ted-cover-desk { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--ted-sans); font-size: 11.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--ted-muted); }
-.ted-tb-logo { width: 22px; height: 20px; display: block; }
+.ted-tb-logo { width: 23px; height: 34px; display: block; }
 .ted-toc-logo { display: block; width: 64px; height: auto; margin: 0 auto 14px; }
 
 /* contents */

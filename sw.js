@@ -1,6 +1,6 @@
 // Bump CACHE on every release so phones pick up the new build.
-const CACHE = 'ted-desk-v1.1.0';
-const SHELL = ['./', 'index.html', 'css/book.css', 'js/app.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/render.js', 'js/flip.js', 'js/io.js', 'js/images.js', 'js/pin.js', 'manifest.webmanifest', 'assets/logo.svg', 'assets/cover.jpg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
+const CACHE = 'ted-desk-v1.3.0';
+const SHELL = ['./', 'index.html', 'css/book.css', 'css/sync.css', 'js/app.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/render.js', 'js/flip.js', 'js/io.js', 'js/images.js', 'js/pin.js', 'js/config.js', 'js/dropbox.js', 'js/sync.js', 'js/merge.js', 'js/inbox.js', 'manifest.webmanifest', 'assets/logo.svg', 'assets/app-icon.svg', 'assets/app-icon-header.svg', 'assets/cover.jpg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('ted-desk-') && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.skipWaiting(); });

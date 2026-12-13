@@ -17,12 +17,32 @@ export function emptyBook() {
   return { format: FORMAT, version: 1, book: { title: 'The Tesseract', author: 'Kannan Mohanan' },
     chapters: TITLES.map((t, i) => ({ id: 'ch' + pad2(i + 1), number: i + 1, title: t, image: null, blocks: [], notes: [] })) };
 }
+const BLOCK_FIELDS = ['raw', 'polished', 'stage', 'type', 'image', 'indexTerms'];
 export function newBlock(type = 'para', raw = '') {
-  return { id: uid('b'), type, raw, polished: '', stage: 'raw', notes: [], indexTerms: [], image: null, updatedAt: Date.now() };
+  const n = Date.now();
+  return { id: uid('b'), type, raw, polished: '', stage: 'raw', notes: [], delNotes: {}, indexTerms: [], image: null, source: '', updatedAt: n, t: Object.fromEntries(BLOCK_FIELDS.map((f) => [f, n])) };
 }
-export function newNote(by, text = '') { return { id: uid('n'), by, text, resolved: false, at: Date.now() }; }
+export function newNote(by, text = '') { const n = Date.now(); return { id: uid('n'), by, text, resolved: false, at: n, t: { text: n, resolved: n } }; }
+// Stamp the fields just changed, so sync can merge per field (last writer wins).
+export function stamp(o, ...fields) {
+  // Fields that have no stamp yet keep their old time, so changing one field never makes the others look new.
+  o.t ||= {}; const old = o.updatedAt || o.at || 0;
+  for (const f of (o.stage !== undefined ? BLOCK_FIELDS : o.blocks ? ['image'] : ['text', 'resolved'])) if (o.t[f] == null) o.t[f] = old;
+  const n = Date.now(); for (const f of fields) o.t[f] = n; o.updatedAt = n;
+}
+// Small non-secret hash, used to tie an approval to the exact text that was approved.
+export function textHash(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+}
 export const best = (b) => (b.polished && b.polished.trim() ? b.polished : b.raw) || '';
 
+// Block ids must be unique inside a chapter (older imports repeated some). Later repeats get a stable suffix.
+function dedupeIds(blocks) { const seen = new Set(); for (const b of blocks) { let id = b.id, k = 1; while (seen.has(id)) id = b.id + '~' + ++k; b.id = id; seen.add(id); } return blocks; }
+const normNote = (n) => ({ id: n.id || uid('n'), by: n.by === 'kannan' ? 'kannan' : 'zendya', ...(n.label ? { label: n.label } : {}), text: n.text || '', resolved: !!n.resolved, at: n.at || Date.now(), t: n.t && typeof n.t === 'object' ? { ...n.t } : {} });
 export function normalise(data) {
   if (!data || data.format !== FORMAT || !Array.isArray(data.chapters)) throw new Error('This file is not a Tesseract Editor Desk export.');
   const base = emptyBook();
@@ -30,14 +50,16 @@ export function normalise(data) {
   base.chapters = data.chapters.map((c, i) => ({
     id: c.id || 'ch' + pad2(i + 1), number: c.number || i + 1, title: c.title || TITLES[i] || 'Chapter ' + (i + 1),
     image: c.image || null, kind: c.kind === 'matter' ? 'matter' : undefined,
-    notes: (c.notes || []).map((n) => ({ id: n.id || uid('n'), by: n.by === 'kannan' ? 'kannan' : 'zendya', label: n.label || '', text: n.text || '', resolved: !!n.resolved, at: n.at || Date.now() })),
-    blocks: (c.blocks || []).map((b) => ({
+    t: c.t && typeof c.t === 'object' ? { ...c.t } : {}, orderTs: c.orderTs || 0, deleted: c.deleted && typeof c.deleted === 'object' ? { ...c.deleted } : {},
+    sources: Array.isArray(c.sources) ? c.sources.slice() : [],
+    notes: (c.notes || []).map(normNote),
+    blocks: dedupeIds((c.blocks || []).map((b) => ({
       id: b.id || uid('b'), type: TYPES[b.type] || b.type === 'divider' ? b.type : 'para', source: b.source || '', raw: b.raw ?? '', polished: b.polished ?? '',
       stage: STAGES.includes(b.stage) ? b.stage : 'raw',
-      notes: (b.notes || []).map((n) => ({ id: n.id || uid('n'), by: n.by === 'kannan' ? 'kannan' : 'zendya', text: n.text || '', resolved: !!n.resolved, at: n.at || Date.now() })),
+      notes: (b.notes || []).map(normNote), delNotes: b.delNotes && typeof b.delNotes === 'object' ? { ...b.delNotes } : {},
       indexTerms: Array.isArray(b.indexTerms) ? b.indexTerms.filter(Boolean) : [],
-      image: b.image || null, updatedAt: b.updatedAt || Date.now(), approvedAt: b.approvedAt,
-    })),
+      image: b.image || null, updatedAt: b.updatedAt || 0, t: b.t && typeof b.t === 'object' ? { ...b.t } : undefined, approvedAt: b.approvedAt, approvedFor: b.approvedFor,
+    }))),
   }));
   return base;
 }

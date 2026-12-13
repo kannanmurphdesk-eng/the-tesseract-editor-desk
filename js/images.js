@@ -1,7 +1,10 @@
 // Images live in IndexedDB as compressed JPEG data URLs. Blocks and chapters keep only the image id.
+// With Dropbox connected, images are also stored as /images/<id>.jpg and fetched on demand (setRemote).
 import { uid } from './util.js';
 const DB = 'ted-images', ST = 'images';
 let dbp;
+let remote = null;
+export const setRemote = (fn) => { remote = fn; };
 function db() {
   dbp ||= new Promise((res, rej) => {
     const r = indexedDB.open(DB, 1);
@@ -32,7 +35,8 @@ export async function addFromFile(file, max = 1400, q = 0.8) {
 }
 export async function hydrate(root) {
   for (const img of root.querySelectorAll('img[data-img]:not([src])')) {
-    const url = await getImage(img.dataset.img).catch(() => null);
+    let url = await getImage(img.dataset.img).catch(() => null);
+    if (!url && remote) { url = await remote(img.dataset.img).catch(() => null); if (url) putImage(img.dataset.img, url).catch(() => {}); }
     if (url) img.src = url; else img.closest('figure')?.remove();
   }
 }

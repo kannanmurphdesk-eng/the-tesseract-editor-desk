@@ -12,6 +12,10 @@ export async function checkPin(pin) {
   try { const { salt, hash } = JSON.parse(localStorage.getItem(KEY)); return (await sha(salt + ':' + pin)) === hash; } catch { return false; }
 }
 let until = 0;
+let forgotHandler = null;
+export const setForgotHandler = (fn) => { forgotHandler = fn; };
+// Used after a fresh Dropbox sign-in: forget the old PIN and set a new one.
+export function resetPin() { localStorage.removeItem(KEY); until = 0; return askPin('set your new approval PIN', { force: true }); }
 const unlocked = () => Date.now() < until;
 
 // Opens the PIN dialog. Resolves true when Kannan's PIN is verified (or newly set).
@@ -20,11 +24,13 @@ export function askPin(reason = 'approve this paragraph', { force = false } = {}
   const dlg = $('#ted-pin');
   const input = $('#ted-pin-input', dlg), title = $('#ted-pin-title', dlg), sub = $('#ted-pin-sub', dlg), err = $('#ted-pin-err', dlg);
   const dots = $('#ted-pin-dots', dlg);
+  let forgot = $('#ted-pin-forgot', dlg);
+  if (!forgot) { forgot = document.createElement('button'); forgot.type = 'button'; forgot.id = 'ted-pin-forgot'; forgot.className = 'ted-pin-forgot'; forgot.textContent = 'Forgot PIN?'; $('.ted-dlg-actions', dlg).prepend(forgot); }
   let stage = hasPin() ? 'check' : 'new', first = '';
   const paint = () => {
     title.textContent = stage === 'check' ? "Kannan's PIN" : stage === 'new' ? 'Set your approval PIN' : 'Confirm your PIN';
     sub.textContent = stage === 'check' ? 'Enter your 4-digit PIN to ' + reason + '.' : stage === 'new' ? 'Only you can approve. Choose a 4-digit PIN.' : 'Type the same 4 digits again.';
-    input.value = ''; dots.dataset.n = '0';
+    input.value = ''; dots.dataset.n = '0'; forgot.hidden = stage !== 'check' || !forgotHandler;
   };
   paint(); err.textContent = '';
   return new Promise((resolve) => {
@@ -42,6 +48,7 @@ export function askPin(reason = 'approve this paragraph', { force = false } = {}
       else { err.textContent = 'The two PINs did not match. Start again.'; stage = 'new'; paint(); }
     };
     $('#ted-pin-cancel', dlg).onclick = () => done(false);
+    forgot.onclick = () => { done(false); forgotHandler?.(); };
     dlg.onclose = () => resolve(false);
     dlg.showModal();
     setTimeout(() => input.focus(), 30);

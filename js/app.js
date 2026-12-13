@@ -5,7 +5,9 @@ import * as S from './store.js';
 import * as R from './render.js';
 import * as IO from './io.js';
 import * as IMG from './images.js';
-import { askPin } from './pin.js';
+import { askPin, setForgotHandler, resetPin } from './pin.js';
+import * as SYNC from './sync.js';
+import { mergeBooks } from './merge.js';
 import { flip } from './flip.js';
 
 let book = S.load();
@@ -62,7 +64,8 @@ function refreshChrome(host, b) {
   host.querySelector('.ted-pill').outerHTML = R.pillHtml(b);
   host.querySelector('.ted-eb-actions').innerHTML = R.actionsHtml(b);
 }
-function touch(b) { b.updatedAt = Date.now(); S.save(); }
+// touch(b, 'raw', ...) stamps the fields just changed, so Dropbox sync can merge them per field.
+function touch(b, ...fields) { if (fields.length) M.stamp(b, ...fields); else b.updatedAt = Date.now(); S.save(); }
 function redrawBlock(host, b) {
   const tmp = document.createElement('div'); tmp.innerHTML = R.blockHtml(b, ctx());
   const next = host.nextElementSibling; // insert bar
@@ -82,21 +85,21 @@ pageEl.addEventListener('input', (e) => {
   if (t.dataset.field) {
     b[t.dataset.field] = t.value;
     const was = b.stage;
-    if (b.stage === 'approved') { b.stage = 'polished'; delete b.approvedAt; toast('Edited after approval. Back to Polished, needs re-approval.'); }
+    if (b.stage === 'approved') { b.stage = 'polished'; delete b.approvedAt; delete b.approvedFor; toast('Edited after approval. Back to Polished, needs re-approval.'); }
     else if (t.dataset.field === 'polished' && t.value.trim() && b.stage === 'raw') b.stage = 'polished';
     else if (t.dataset.field === 'polished' && !t.value.trim() && b.stage === 'polished') b.stage = 'raw';
     if (was !== b.stage) refreshChrome(host, b);
-    autosize(t); touch(b);
+    autosize(t); touch(b, t.dataset.field, ...(was !== b.stage ? ['stage'] : []));
   } else if (t.hasAttribute('data-notefield')) {
-    const n = b.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); if (n) { n.text = t.value; autosize(t); touch(b); }
+    const n = b.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); if (n) { n.text = t.value; M.stamp(n, 'text'); autosize(t); touch(b); }
   } else if (t.hasAttribute('data-terms')) {
-    b.indexTerms = t.value.split(',').map((s) => s.trim()).filter(Boolean); touch(b);
+    b.indexTerms = t.value.split(',').map((s) => s.trim()).filter(Boolean); touch(b, 'indexTerms');
   }
 });
 pageEl.addEventListener('change', (e) => {
   const t = e.target;
   if (t.hasAttribute('data-srcfilter')) { prefs.src = t.value; S.setPrefs(prefs); rerender(); return; }
-  if (t.dataset.act === 'type') { const c = blockCtx(t); c.b.type = t.value; touch(c.b); const nh = redrawBlock(c.host, c.b); nh.querySelector('.ted-eb-more').hidden = false; }
+  if (t.dataset.act === 'type') { const c = blockCtx(t); c.b.type = t.value; touch(c.b, 'type'); const nh = redrawBlock(c.host, c.b); nh.querySelector('.ted-eb-more').hidden = false; }
 });
 
 const imgInput = $('#ted-file-img');
@@ -106,8 +109,8 @@ imgInput.addEventListener('change', async () => {
   if (!file || !imgTarget) return;
   try {
     const id = await IMG.addFromFile(file);
-    if (imgTarget.b) { imgTarget.b.image = id; touch(imgTarget.b); redrawBlock(document.getElementById('b-' + imgTarget.b.id), imgTarget.b); }
-    else { imgTarget.ch.image = id; S.save(); rerender(); }
+    if (imgTarget.b) { imgTarget.b.image = id; touch(imgTarget.b, 'image'); redrawBlock(document.getElementById('b-' + imgTarget.b.id), imgTarget.b); }
+    else { imgTarget.ch.image = id; M.stamp(imgTarget.ch, 'image'); S.save(); rerender(); }
     toast('Image added.');
   } catch (err) { toast('Could not read that image.'); console.error(err); }
 });
@@ -121,23 +124,23 @@ document.addEventListener('click', async (e) => {
   const act = t.dataset.act; if (!act) return;
   const ch = chapterOf(current);
   if (act === 'chimg-add') { imgTarget = { ch }; imgInput.click(); return; }
-  if (act === 'chimg-del') { if (confirm('Remove the chapter image?')) { IMG.delImage(ch.image); ch.image = null; S.save(); rerender(); } return; }
+  if (act === 'chimg-del') { if (confirm('Remove the chapter image?')) { IMG.delImage(ch.image); ch.image = null; M.stamp(ch, 'image'); S.save(); rerender(); } return; }
   if (act === 'add') {
     const after = t.closest('.ted-ins').dataset.after;
     const nb = M.newBlock(t.dataset.type);
     const i = after ? ch.blocks.findIndex((b) => b.id === after) + 1 : 0;
-    ch.blocks.splice(i, 0, nb); S.save(); rerender();
+    ch.blocks.splice(i, 0, nb); ch.orderTs = Date.now(); S.save(); rerender();
     document.querySelector('#b-' + nb.id + ' .ted-ta-raw')?.focus({ preventScroll: false });
     return;
   }
-  if (act === 'cnote-resolve') { const n = ch.notes.find((x) => x.id === t.closest('[data-cnote]').dataset.cnote); n.resolved = !n.resolved; S.save(); const open = t.closest('details').open; rerender(); if (open) document.querySelector('.ted-cnotes').open = true; return; }
+  if (act === 'cnote-resolve') { const n = ch.notes.find((x) => x.id === t.closest('[data-cnote]').dataset.cnote); n.resolved = !n.resolved; M.stamp(n, 'resolved'); S.save(); const open = t.closest('details').open; rerender(); if (open) document.querySelector('.ted-cnotes').open = true; return; }
   const c = blockCtx(t); if (!c) return;
   const { b, host } = c;
   switch (act) {
     case 'up': case 'down': {
       const arr = c.ch.blocks, i = c.i, j = act === 'up' ? i - 1 : i + 1;
       if (j < 0 || j >= arr.length) return;
-      [arr[i], arr[j]] = [arr[j], arr[i]]; S.save();
+      [arr[i], arr[j]] = [arr[j], arr[i]]; c.ch.orderTs = Date.now(); S.save();
       const top = host.getBoundingClientRect().top; rerender();
       const nh = document.getElementById('b-' + b.id); scrollBy(0, nh.getBoundingClientRect().top - top);
       nh.classList.add('is-flash'); setTimeout(() => nh.classList.remove('is-flash'), 700);
@@ -145,25 +148,25 @@ document.addEventListener('click', async (e) => {
     }
     case 'del':
       if (!confirm('Delete this ' + M.TYPES[b.type].toLowerCase() + '? This cannot be undone.')) return;
-      c.ch.blocks.splice(c.i, 1); if (b.image) IMG.delImage(b.image); S.save(); rerender(); break;
+      c.ch.blocks.splice(c.i, 1); (c.ch.deleted ||= {})[b.id] = Date.now(); if (b.image) IMG.delImage(b.image); S.save(); rerender(); break;
     case 'more': { const m = host.querySelector('.ted-eb-more'); m.hidden = !m.hidden; t.setAttribute('aria-expanded', String(!m.hidden)); break; }
     case 'stage':
       if (b.stage === 'approved') { toast('Approved. Use Reopen to change it.'); return; }
-      b.stage = b.stage === 'raw' ? 'polished' : 'raw'; touch(b); refreshChrome(host, b); break;
+      b.stage = b.stage === 'raw' ? 'polished' : 'raw'; touch(b, 'stage'); refreshChrome(host, b); break;
     case 'approve':
       if (!M.best(b).trim()) { toast('Write something first.'); return; }
-      if (await askPin('approve this ' + (b.type === 'para' ? 'paragraph' : 'sub-heading'))) { b.stage = 'approved'; b.approvedAt = Date.now(); touch(b); refreshChrome(host, b); toast('Approved.'); }
+      if (await askPin('approve this ' + (b.type === 'para' ? 'paragraph' : 'sub-heading'))) { b.stage = 'approved'; b.approvedAt = Date.now(); b.approvedFor = M.textHash(M.best(b)); touch(b, 'stage'); refreshChrome(host, b); toast('Approved.'); }
       break;
-    case 'reopen': b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; touch(b); refreshChrome(host, b); break;
+    case 'reopen': b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; delete b.approvedFor; touch(b, 'stage'); refreshChrome(host, b); break;
     case 'note': {
       const n = M.newNote(t.dataset.by); b.notes.push(n); touch(b);
       if (prefs.pen !== 'both' && prefs.pen !== n.by) { prefs.pen = prefs.pen === 'none' ? n.by : 'both'; S.setPrefs(prefs); $('#ted-pen').value = prefs.pen; }
       const nh = redrawBlock(host, b); nh.querySelector('[data-note="' + n.id + '"] textarea')?.focus(); break;
     }
-    case 'note-resolve': { const n = b.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); n.resolved = !n.resolved; touch(b); redrawBlock(host, b); break; }
-    case 'note-del': { if (!confirm('Delete this note?')) return; b.notes = b.notes.filter((x) => x.id !== t.closest('[data-note]').dataset.note); touch(b); redrawBlock(host, b); break; }
+    case 'note-resolve': { const n = b.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); n.resolved = !n.resolved; M.stamp(n, 'resolved'); touch(b); redrawBlock(host, b); break; }
+    case 'note-del': { if (!confirm('Delete this note?')) return; const nid = t.closest('[data-note]').dataset.note; b.notes = b.notes.filter((x) => x.id !== nid); (b.delNotes ||= {})[nid] = Date.now(); touch(b); redrawBlock(host, b); break; }
     case 'img-add': imgTarget = { b }; imgInput.click(); break;
-    case 'img-del': if (confirm('Remove this image?')) { IMG.delImage(b.image); b.image = null; touch(b); redrawBlock(host, b); } break;
+    case 'img-del': if (confirm('Remove this image?')) { IMG.delImage(b.image); b.image = null; touch(b, 'image'); redrawBlock(host, b); } break;
   }
 });
 
@@ -171,7 +174,7 @@ document.addEventListener('click', async (e) => {
 $('#ted-pen').value = prefs.pen;
 $('#ted-pen').addEventListener('change', (e) => setPen(e.target.value));
 const menu = $('#ted-menu');
-$('#ted-menu-btn').addEventListener('click', () => { $('#ted-copy-ch').disabled = !chapterOf(current); menu.showModal(); });
+$('#ted-menu-btn').addEventListener('click', () => { $('#ted-copy-ch').disabled = !chapterOf(current); SYNC.refreshMenu(); menu.showModal(); });
 menu.addEventListener('click', async (e) => {
   if (e.target === menu) { menu.close(); return; }
   const a = e.target.closest('[data-m]')?.dataset.m; if (!a) return;
@@ -181,6 +184,7 @@ menu.addEventListener('click', async (e) => {
   if (a === 'json') IO.download('the-tesseract-' + stamp + '.json', await IO.bookJson(book), 'application/json');
   if (a === 'import') $('#ted-file-json').click();
   if (a === 'copy') { const ok = await IO.copyText(IO.chapterMd(chapterOf(current))); toast(ok ? 'Chapter copied as Markdown.' : 'Could not copy.'); }
+  if (a.startsWith('dbx-')) { SYNC.action(a); return; }
   if (a === 'dashboard' || a === 'index' || a === 'toc') go(a);
   if (a === 'pin') { if (await askPin('change your PIN', { force: true })) { localStorage.removeItem('ted.pin.v1'); await askPin('set a new PIN', { force: true }); toast('PIN changed.'); } }
 });
@@ -189,8 +193,8 @@ $('#ted-file-json').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const next = await IO.parseImport(await file.text());
-    if (!confirm('Replace the book on this device with "' + file.name + '"? Export a JSON copy first if you want a backup.')) return;
-    book = S.replace(next); pages = M.pageList(book); renderInto(pages.includes(current) ? current : 'toc');
+    if (!confirm('Merge "' + file.name + '" into the book on this device? Newer edits already on this device are kept. Export a JSON copy first if you want a backup.')) return;
+    book = S.replace(mergeBooks(S.get(), next)); pages = M.pageList(book); renderInto(pages.includes(current) ? current : 'toc');
     toast('Imported.');
   } catch (err) { alert(err.message || 'Could not import that file.'); }
 });
@@ -215,6 +219,19 @@ stage.addEventListener('touchend', (e) => {
   const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy, dt = performance.now() - st;
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8 && dt < 700 && !getSelection().toString()) step(dx < 0 ? 1 : -1);
 }, { passive: true });
+
+// ---------- Dropbox sync ----------
+function onSyncApplied() {
+  book = S.get(); pages = M.pageList(book);          // edits from now on go to the merged book
+  if (!pages.includes(current)) { renderInto('toc'); return; }
+  const a = document.activeElement;
+  if (a && a.matches('textarea, input') && pageEl.contains(a)) return; // never redraw under the cursor
+  rerender();
+}
+setForgotHandler(SYNC.forgotPin);
+SYNC.init({ onApplied: onSyncApplied });
+const authDone = SYNC.handleRedirect(); // strips ?code=... from the address at once, then finishes sign-in
+authDone.then((r) => { if (r?.ok && r.after === 'resetpin') resetPin().then((ok) => ok && toast('New PIN set.')); });
 
 // ---------- start ----------
 document.body.classList.toggle('ted-editing', prefs.mode === 'edit');

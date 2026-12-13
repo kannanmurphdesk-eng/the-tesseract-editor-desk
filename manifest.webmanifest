@@ -24,7 +24,7 @@
    "purpose": "maskable"
   },
   {
-   "src": "assets/logo.svg",
+   "src": "assets/app-icon.svg",
    "sizes": "any",
    "type": "image/svg+xml"
   }
