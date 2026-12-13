@@ -1,0 +1,19 @@
+# Never commit manuscript data, imports, exports, raw extracts, screenshots or secrets
+*.json
+!manifest.webmanifest
+*.md
+!README.md
+*.txt
+*.csv
+*.bak
+*.bak-*
+raw/
+data/
+shots/
+screenshots/
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+.DS_Store

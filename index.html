@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Tesseract Editor Desk</title>
+<meta name="description" content="Editor desk for the book The Tesseract by Kannan Mohanan.">
+<meta name="theme-color" content="#efe6d3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/book.css">
+</head>
+<body class="ted">
+<header class="ted-topbar">
+  <button type="button" class="ted-tb-btn ted-tb-contents" data-go="toc" aria-label="Contents"><img class="ted-tb-logo" src="assets/logo.svg" alt="" width="22" height="20"><span class="ted-tb-txt">Contents</span></button>
+  <span class="ted-where" id="ted-where"></span>
+  <div class="ted-seg" role="group" aria-label="Mode">
+    <button type="button" data-mode="view" aria-pressed="true">View</button>
+    <button type="button" data-mode="edit" aria-pressed="false">Edit</button>
+  </div>
+  <label class="ted-pen-wrap" title="Red pen notes"><span class="ted-pen-ico" aria-hidden="true">&#9998;</span><span class="ted-sr">Red pen</span>
+    <select id="ted-pen" class="ted-pen">
+      <option value="both">Both</option>
+      <option value="kannan">Kannan</option>
+      <option value="zendya">Zendya</option>
+      <option value="none">Off</option>
+    </select></label>
+  <button type="button" class="ted-tb-btn" id="ted-menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+</header>
+
+<main class="ted-stage" id="ted-stage">
+  <article class="ted-page" id="ted-page"></article>
+</main>
+<button type="button" class="ted-side ted-side-l" data-nav="-1" aria-label="Previous page">&#8249;</button>
+<button type="button" class="ted-side ted-side-r" data-nav="1" aria-label="Next page">&#8250;</button>
+<div class="ted-fliplayer" id="ted-fliplayer" aria-hidden="true"></div>
+
+<dialog class="ted-dialog ted-pin" id="ted-pin" aria-labelledby="ted-pin-title">
+  <h2 id="ted-pin-title">Kannan's PIN</h2>
+  <p id="ted-pin-sub"></p>
+  <label class="ted-pin-field"><span class="ted-sr">PIN</span>
+    <input id="ted-pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*">
+    <span class="ted-pin-dots" id="ted-pin-dots" data-n="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </label>
+  <p class="ted-pin-err" id="ted-pin-err" role="alert"></p>
+  <div class="ted-dlg-actions"><button type="button" id="ted-pin-cancel">Cancel</button></div>
+</dialog>
+
+<dialog class="ted-dialog ted-menu" id="ted-menu" aria-label="Menu">
+  <div class="ted-menu-list">
+    <p class="ted-menu-h">Go to</p>
+    <button type="button" data-m="toc">Contents</button>
+    <button type="button" data-m="dashboard">Dashboard</button>
+    <button type="button" data-m="index">Index</button>
+    <p class="ted-menu-h">For any AI to read</p>
+    <button type="button" data-m="copy" id="ted-copy-ch">Copy this chapter as Markdown</button>
+    <button type="button" data-m="md">Export book as Markdown</button>
+    <button type="button" data-m="json">Export book as JSON</button>
+    <button type="button" data-m="import">Import JSON</button>
+    <p class="ted-menu-h">Approval</p>
+    <button type="button" data-m="pin">Change PIN</button>
+  </div>
+</dialog>
+
+<input type="file" id="ted-file-json" accept="application/json,.json" hidden>
+<input type="file" id="ted-file-img" accept="image/*" hidden>
+<div class="ted-toast" id="ted-toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
