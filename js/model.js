@@ -1,6 +1,7 @@
 // Book data model: chapters hold an ordered list of blocks.
 // Block types: para, subheading, subsub. Stages: raw, polished, approved.
 import { uid, pad2 } from './util.js';
+import { cleanText } from './fmt.js';
 export const FORMAT = 'tesseract-editor-desk';
 export const STAGES = ['raw', 'polished', 'approved'];
 export const STAGE_LABEL = { raw: 'Raw', polished: 'Polished', approved: 'Approved' };
@@ -54,11 +55,11 @@ export function normalise(data) {
     sources: Array.isArray(c.sources) ? c.sources.slice() : [],
     notes: (c.notes || []).map(normNote),
     blocks: dedupeIds((c.blocks || []).map((b) => ({
-      id: b.id || uid('b'), type: TYPES[b.type] || b.type === 'divider' ? b.type : 'para', source: b.source || '', raw: b.raw ?? '', polished: b.polished ?? '',
+      id: b.id || uid('b'), type: TYPES[b.type] || b.type === 'divider' || b.type === 'image' ? b.type : 'para', source: b.source || '', raw: cleanText(b.raw ?? ''), polished: cleanText(b.polished ?? ''),
       stage: STAGES.includes(b.stage) ? b.stage : 'raw',
       notes: (b.notes || []).map(normNote), delNotes: b.delNotes && typeof b.delNotes === 'object' ? { ...b.delNotes } : {},
       indexTerms: Array.isArray(b.indexTerms) ? b.indexTerms.filter(Boolean) : [],
-      image: b.image || null, updatedAt: b.updatedAt || 0, t: b.t && typeof b.t === 'object' ? { ...b.t } : undefined, approvedAt: b.approvedAt, approvedFor: b.approvedFor,
+      image: b.image || null, ...(typeof b.imagePath === 'string' && b.imagePath ? { imagePath: b.imagePath } : {}), ...(typeof b.caption === 'string' && b.caption ? { caption: cleanText(b.caption) } : {}), updatedAt: b.updatedAt || 0, t: b.t && typeof b.t === 'object' ? { ...b.t } : undefined, approvedAt: b.approvedAt, approvedFor: b.approvedFor,
     }))),
   }));
   return base;

@@ -96,3 +96,6 @@ export async function listFolder(path) {
 export async function createFolder(path) { try { await rpc('files/create_folder_v2', { path, autorename: false }); } catch (e) { if (!isConflict(e)) throw e; } }
 export const move = (from, to) => rpc('files/move_v2', { from_path: from, to_path: to, autorename: true });
 export const remove = (path) => rpc('files/delete_v2', { path });
+
+// Download a file as a Blob (used for images referenced by path). Returns null when the file is missing.
+export async function downloadOrNull(path) { try { return await download(path); } catch (e) { if (isNotFound(e)) return null; throw e; } }

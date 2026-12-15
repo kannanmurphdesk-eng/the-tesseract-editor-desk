@@ -1,0 +1,62 @@
+/* Manuscript and Back notes. Scoped to .ted-ms-*, .ted-tabs*, .ted-bn-*, .ted-fmt*, mark.hl-*, and the hidden old mode controls. */
+.ted-seg, .ted-pen-wrap { display: none !important; }
+.ted-tabs { display: inline-flex; gap: 4px; margin: 18px 0 4px; padding: 4px; border-radius: 999px; background: var(--ted-paper-2); }
+.ted-tabs button { border: 0; background: transparent; border-radius: 999px; padding: 7px 18px; font-family: var(--ted-sans); font-size: 14px; color: var(--ted-ink-2); transition: background .18s, color .18s, box-shadow .18s; }
+.ted-tabs button[aria-selected="true"] { background: var(--ted-paper); color: var(--ted-ink); font-weight: 600; box-shadow: 0 1px 4px rgba(40,25,10,.14); }
+.ted-tabs-n { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: rgba(45,95,128,.14); color: var(--ted-zendya); font-size: 12px; }
+.ted-ms-count { margin-top: 8px; }
+.ted-ms-blk { position: relative; margin: 0 0 6px; padding: 2px 0 4px 12px; border-left: 3px solid transparent; transition: border-color .2s; }
+.ted-ms-blk.is-approved { border-left-color: rgba(61,122,76,.55); }
+.ted-ms-blk.is-editing { padding: 10px 10px 8px 12px; border-left-color: var(--ted-pol); background: rgba(196,134,26,.05); border-radius: 8px; }
+.ted-ms-foot { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-family: var(--ted-sans); font-size: 12.5px; }
+.ted-ms-status { color: var(--ted-muted); }
+.ted-ms-status.is-approved { color: var(--ted-app); font-weight: 600; }
+.ted-ms-notes { border: 0; background: none; color: var(--ted-zendya); font: inherit; padding: 2px 4px; }
+.ted-sp { flex: 1; }
+.ted-ms-btn { border: 1px solid var(--ted-rule); background: var(--ted-paper); color: var(--ted-ink-2); border-radius: 999px; padding: 3px 12px; font-family: var(--ted-sans); font-size: 12.5px; transition: background .15s; }
+.ted-ms-btn:hover { background: var(--ted-paper-2); }
+.ted-ms-approve { border-color: #9cc3a3; color: #2c5e38; font-weight: 600; }
+.ted-ms-placeholder { color: var(--ted-muted); font-style: italic; margin: 4px 0; }
+.ted-ms-caption { text-align: center; font-size: .9em; color: var(--ted-ink-2); margin: 4px 0 6px; }
+.ted-ms-fig img { display: block; max-width: 100%; height: auto; margin: 8px auto; border-radius: 6px; }
+.ted-ms-fig.is-missing { min-height: 80px; border: 1px dashed var(--ted-rule); border-radius: 6px; }
+mark.hl-y { background: #fff1a3; color: inherit; border-radius: 2px; }
+mark.hl-g { background: #c9ecc4; color: inherit; border-radius: 2px; }
+mark.hl-b { background: #c6e2f5; color: inherit; border-radius: 2px; }
+mark.hl-p { background: #f8cfe0; color: inherit; border-radius: 2px; }
+.ted-fmt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; }
+.ted-fmt button { min-width: 36px; height: 34px; border: 1px solid var(--ted-rule); background: var(--ted-paper); border-radius: 8px; font-family: var(--ted-serif); font-size: 15px; color: var(--ted-ink); }
+.ted-fmt button:active { background: var(--ted-paper-2); }
+.ted-fmt-sep { width: 1px; height: 22px; background: var(--ted-rule); margin: 0 2px; }
+.ted-fmt-hl { width: 30px; min-width: 30px !important; height: 30px !important; border-radius: 50% !important; }
+.ted-fmt-hl.hl-y { background: #fff1a3 !important; } .ted-fmt-hl.hl-g { background: #c9ecc4 !important; } .ted-fmt-hl.hl-b { background: #c6e2f5 !important; } .ted-fmt-hl.hl-p { background: #f8cfe0 !important; }
+.ted-fmt-clear { font-family: var(--ted-sans) !important; font-size: 12.5px !important; padding: 0 10px; }
+.ted-ms-ta { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--ted-rule); border-radius: 8px; background: #fffdf8; font: inherit; line-height: 1.6; resize: vertical; }
+.ted-ms-editfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.ted-ms-hint { font-family: var(--ted-sans); font-size: 12px; color: var(--ted-muted); }
+.ted-ms-done { font-weight: 600; }
+.ted-bn-sec { margin: 18px 0 26px; }
+.ted-bn-h { margin: 0 0 8px; font-size: 1.1em; font-weight: 500; border-bottom: 1px solid var(--ted-rule); padding-bottom: 5px; }
+.ted-bn-h span { font-family: var(--ted-sans); font-size: 12px; color: var(--ted-muted); margin-left: 4px; }
+.ted-bn-list { list-style: none; margin: 0; padding: 0; }
+.ted-bn-item { padding: 10px 12px; margin: 0 0 10px; border-radius: 10px; background: var(--ted-paper-2); border-left: 3px solid var(--ted-zendya); }
+.ted-bn-item.ted-note-kannan { border-left-color: var(--ted-kannan); }
+.ted-bn-item.is-resolved { opacity: .6; }
+.ted-bn-top { display: flex; gap: 8px; font-family: var(--ted-sans); font-size: 12px; color: var(--ted-muted); }
+.ted-bn-by { font-weight: 600; color: var(--ted-ink-2); }
+.ted-bn-text { margin: 4px 0 6px; white-space: pre-wrap; line-height: 1.5; }
+.ted-bn-ta { display: block; width: 100%; box-sizing: border-box; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--ted-rule); border-radius: 8px; background: #fffdf8; font: inherit; }
+.ted-bn-link { display: block; max-width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; font-family: var(--ted-sans); font-size: 12.5px; color: var(--ted-zendya); text-decoration: underline; text-underline-offset: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ted-bn-link.is-chapter { text-decoration: none; color: var(--ted-muted); }
+.ted-bn-act { display: flex; gap: 14px; margin-top: 4px; }
+.ted-bn-act button { border: 0; background: none; padding: 2px 0; font-family: var(--ted-sans); font-size: 12.5px; color: var(--ted-ink-2); text-decoration: underline; text-underline-offset: 2px; }
+.ted-bn-empty { font-family: var(--ted-sans); font-size: 13.5px; color: var(--ted-muted); }
+.ted-bn-item.is-flash, .ted-ms-blk.is-flash { animation: ted-ms-flash 1.6s; }
+@keyframes ted-ms-flash { 0%, 60% { background: rgba(196,134,26,.22); } }
+@media (max-width: 520px) { .ted-ms-foot { flex-wrap: wrap; } .ted-tabs button { padding: 7px 14px; } }
+.ted-ms-ed { display: block; width: 100%; box-sizing: border-box; min-height: 3.2em; padding: 10px 12px; border: 1px solid var(--ted-rule); border-radius: 8px; background: #fffdf8; font: inherit; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; -webkit-user-select: text; user-select: text; cursor: text; }
+.ted-ms-ed:focus { border-color: var(--ted-accent, #b08a4a); box-shadow: 0 0 0 2px rgba(176,138,74,.18); }
+.ted-fmt button { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+/* Dashboard: approved counts only. */
+.ted-dash-nums { grid-template-columns: 64px 84px 76px 46px 46px; }
+.ted-lg-n::before { background: #cfc5b4; }

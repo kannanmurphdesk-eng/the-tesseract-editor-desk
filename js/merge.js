@@ -48,6 +48,9 @@ export function mergeBlock(a, b) {
   if (o.stage !== 'approved') { delete o.approvedAt; delete o.approvedFor; }
   const nm = mergeNotes(a.notes, b.notes, a.delNotes, b.delNotes);
   o.notes = nm.notes; o.delNotes = nm.del;
+  // Image blocks added by the helper script: keep their path and caption (newer block wins if both have one).
+  const newer = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a, older = newer === a ? b : a;
+  for (const k of ['imagePath', 'caption']) { const v = newer[k] || older[k]; if (v) o[k] = v; }
   o.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0, ...Object.values(o.t));
   return o;
 }

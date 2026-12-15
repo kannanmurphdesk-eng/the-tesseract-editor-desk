@@ -33,7 +33,22 @@ export async function addFromFile(file, max = 1400, q = 0.8) {
   await putImage(id, c.toDataURL('image/jpeg', q));
   return id;
 }
+// Images referenced by path (block.imagePath, e.g. "/images/ch03-scene.jpg" in the Dropbox app folder).
+// The file is fetched through the Dropbox API and kept in IndexedDB, so it still shows when offline.
+let remotePath = null;
+export const setRemotePath = (fn) => { remotePath = fn; };
+const pathKey = (p) => 'path:' + p;
+export async function hydratePaths(root) {
+  for (const img of root.querySelectorAll('img[data-imgpath]:not([src])')) {
+    const p = img.dataset.imgpath;
+    let url = await getImage(pathKey(p)).catch(() => null);
+    if (remotePath && navigator.onLine) { const fresh = await remotePath(p).catch(() => null); if (fresh) { url = fresh; putImage(pathKey(p), fresh).catch(() => {}); } }
+    if (url) img.src = url; else img.closest('figure')?.classList.add('is-missing');
+  }
+}
+
 export async function hydrate(root) {
+  hydratePaths(root);
   for (const img of root.querySelectorAll('img[data-img]:not([src])')) {
     let url = await getImage(img.dataset.img).catch(() => null);
     if (!url && remote) { url = await remote(img.dataset.img).catch(() => null); if (url) putImage(img.dataset.img, url).catch(() => {}); }

@@ -16,26 +16,26 @@ export function toc(book, pages) {
   return '<header class="ted-ph"><img class="ted-toc-logo" src="assets/logo.svg" alt="The Tesseract logo" width="64" height="57"><p class="ted-kicker">' + esc(book.book.title) + '</p><h1 class="ted-h1">Contents</h1></header><ol class="ted-toc">' + items + '</ol>';
 }
 
-const bar = (s) => s.total ? '<div class="ted-bar3" aria-hidden="true"><i class="ted-b-a" style="width:' + (s.approved / s.total * 100) + '%"></i><i class="ted-b-p" style="width:' + (s.polished / s.total * 100) + '%"></i><i class="ted-b-r" style="width:' + (s.raw / s.total * 100) + '%"></i></div>' : '<div class="ted-bar3 is-empty" aria-hidden="true"></div>';
+const bar = (s) => s.total ? '<div class="ted-bar3" aria-hidden="true"><i class="ted-b-a" style="width:' + (s.approved / s.total * 100) + '%"></i></div>' : '<div class="ted-bar3 is-empty" aria-hidden="true"></div>';
 
 export function dashboard(book, src = 'all') {
   const t = totals(book, src);
   const kinds = sourceKinds(book);
   if (src !== 'all' && !kinds.some((k) => k[0] === src)) src = 'all';
   const rows = book.chapters.map((c) => { const s = stats(c, src); return '<li><a href="#/' + c.id + '" data-go="' + c.id + '" class="ted-dash-row"><span class="ted-dash-name"><b>' + (isMatter(c) ? '+' : c.number) + '</b> ' + esc(c.title) + '</span>' + bar(s) +
-    '<span class="ted-dash-nums"><span class="ted-n-r" title="Raw">' + s.raw + '</span><span class="ted-n-p" title="Polished">' + s.polished + '</span><span class="ted-n-a" title="Approved">' + s.approved + '</span><span class="ted-n-pend" title="Pending">' + s.pending + '</span><span class="ted-n-notes" title="Open red-pen notes">' + s.notes + '</span><span class="ted-n-pct">' + (s.total ? s.pct + '%' : '–') + '</span></span>' +
-    '<span class="ted-dash-mini">' + (s.total ? s.pct + '% done · ' + s.pending + ' pending · Raw ' + s.raw + ' · Polished ' + s.polished + ' · Approved ' + s.approved + (s.notes ? ' · <em>' + s.notes + ' notes</em>' : '') : 'Nothing here') + '</span></a></li>'; }).join('');
+    '<span class="ted-dash-nums"><span class="ted-n-a" title="Approved">' + s.approved + '</span><span class="ted-n-pend" title="Not approved">' + s.pending + '</span><span title="Paragraphs">' + s.total + '</span><span class="ted-n-notes" title="Open notes">' + s.notes + '</span><span class="ted-n-pct">' + (s.total ? s.pct + '%' : '–') + '</span></span>' +
+    '<span class="ted-dash-mini">' + (s.total ? s.approved + ' of ' + s.total + ' approved · ' + s.pending + ' not approved' + (s.notes ? ' · <em>' + s.notes + ' notes</em>' : '') : 'Nothing here') + '</span></a></li>'; }).join('');
   const opts = '<option value="all"' + (src === 'all' ? ' selected' : '') + '>All sources (' + kinds.reduce((n, k) => n + k[1], 0) + ')</option>' + kinds.map(([k, n]) => '<option value="' + esc(k) + '"' + (k === src ? ' selected' : '') + '>' + esc(k) + ' (' + n + ')</option>').join('');
   return '<header class="ted-ph"><p class="ted-kicker">Progress</p><h1 class="ted-h1">Dashboard</h1></header>' +
     '<label class="ted-srcsel">Count paragraphs from <select data-srcfilter>' + opts + '</select></label>' +
     '<div class="ted-dash-top">' +
     '<div class="ted-stat"><b>' + t.pct + '%</b><span>approved</span></div>' +
-    '<div class="ted-stat"><b>' + t.pending + '</b><span>pending</span></div>' +
+    '<div class="ted-stat"><b>' + t.pending + '</b><span>not approved</span></div>' +
     '<div class="ted-stat"><b>' + t.notes + '</b><span>open notes</span></div>' +
     '<div class="ted-stat"><b>' + t.total + '</b><span>paragraphs</span></div></div>' +
     bar(t) +
-    '<p class="ted-legend"><span class="ted-lg ted-lg-a">Approved ' + t.approved + '</span><span class="ted-lg ted-lg-p">Polished ' + t.polished + '</span><span class="ted-lg ted-lg-r">Raw ' + t.raw + '</span></p>' +
-    '<div class="ted-dash-head"><span>Chapter</span><span class="ted-dash-nums"><span>Raw</span><span>Polished</span><span>Approved</span><span>Pending</span><span>Notes</span><span>Done</span></span></div>' +
+    '<p class="ted-legend"><span class="ted-lg ted-lg-a">Approved ' + t.approved + '</span><span class="ted-lg ted-lg-n">Not approved ' + t.pending + '</span></p>' +
+    '<div class="ted-dash-head"><span>Chapter</span><span class="ted-dash-nums"><span>Approved</span><span>Not approved</span><span>Paragraphs</span><span>Notes</span><span>Done</span></span></div>' +
     '<ol class="ted-dash">' + rows + '</ol>' +
     '<p class="ted-fine">Counts include sub-headings but not source markers.' + (t.cnotes ? ' ' + t.cnotes + ' blueprint notes from Notion are open at chapter level.' : '') + ' Tap a chapter to open it.</p>';
 }
@@ -105,7 +105,8 @@ function chapterNotes(ch, ctx) {
     (ctx.mode === 'edit' ? '<span class="ted-note-act"><button type="button" data-act="cnote-resolve">' + (n.resolved ? 'Reopen' : 'Resolve') + '</button></span>' : '') + '</div>').join('') + '</details>';
 }
 
-export function chapter(ch, ctx) {
+export { chapter } from './manuscript.js';
+function chapterLegacy(ch, ctx) {
   const s = stats(ch);
   const head = '<header class="ted-ch-head"><p class="ted-kicker">' + (isMatter(ch) ? 'Extras' : romanish(ch.number)) + '</p><h1 class="ted-h1 ted-ch-title">' + esc(ch.title) + '</h1>' +
     (ctx.mode === 'edit' ? '<p class="ted-ch-meta">' + s.total + ' paragraphs · ' + s.approved + ' approved · ' + s.pending + ' pending · ' + s.notes + ' open notes' +

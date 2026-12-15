@@ -143,6 +143,10 @@ async function syncImages() {
   }
   if (changed) localStorage.setItem(K_IMGS, JSON.stringify([...known]));
 }
+async function fetchRemotePath(path) {
+  if (!D.connected() || !/^\/images\/[\w .()\-]+\.(jpe?g|png|webp|gif)$/i.test(path)) return null;
+  try { const blob = await D.downloadOrNull(path); return blob ? await blobToUrl(blob) : null; } catch { return null; }
+}
 async function fetchRemoteImage(id) {
   if (!D.connected() || !/^[\w-]+$/.test(id)) return null;
   try { const url = await blobToUrl(await D.download(IMAGES + '/' + id + '.jpg')); const k = knownImgs(); k.add(id); localStorage.setItem(K_IMGS, JSON.stringify([...k])); return url; }
@@ -152,6 +156,7 @@ async function fetchRemoteImage(id) {
 // ---------- public API ----------
 export function init(h) {
   hooks = h; mountUi(); IMG.setRemote(fetchRemoteImage);
+  IMG.setRemotePath(fetchRemotePath);
   S.syncAdapter.name = 'dropbox';
   S.syncAdapter.push = () => { if (!D.connected()) return; dirty = true; schedule(DEBOUNCE); };
   document.addEventListener('visibilitychange', () => {

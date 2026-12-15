@@ -9,14 +9,20 @@ import { askPin, setForgotHandler, resetPin } from './pin.js';
 import * as SYNC from './sync.js';
 import { mergeBooks } from './merge.js';
 import { flip } from './flip.js';
+import * as READ from './read-aloud.js';
+import * as MS from './manuscript.js';
+import * as FMT from './fmt.js';
 
+{ const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/manuscript.css'; document.head.append(l); }
 let book = S.load();
 const prefs = S.prefs();
 let pages = M.pageList(book);
 let current = 'cover';
 const pageEl = $('#ted-page');
 
-const ctx = () => ({ mode: prefs.mode, pen: prefs.pen });
+let tab = 'ms';          // 'ms' manuscript | 'notes' back notes
+let editingId = null;    // paragraph open in the editor
+const ctx = () => ({ mode: 'view', pen: 'none', tab });
 const chapterOf = (id) => book.chapters.find((c) => c.id === id);
 const label = (id) => chapterOf(id)?.kind === 'matter' ? 'Front and back matter' : id === 'cover' ? 'Cover' : id === 'toc' ? 'Contents' : id === 'dashboard' ? 'Dashboard' : id === 'index' ? 'Index' : 'Ch ' + chapterOf(id).number + ' · ' + chapterOf(id).title;
 
@@ -27,12 +33,14 @@ function renderInto(id) {
   const i = pages.indexOf(id);
   if (id !== 'cover') html += '<footer class="ted-pfoot"><button type="button" class="ted-pnav" data-nav="-1"' + (i <= 0 ? ' disabled' : '') + '>&#8249; ' + (i > 0 ? esc(shortLabel(pages[i - 1])) : '') + '</button><span class="ted-pno">' + (i + 1) + ' / ' + pages.length + '</span><button type="button" class="ted-pnav" data-nav="1"' + (i >= pages.length - 1 ? ' disabled' : '') + '>' + (i < pages.length - 1 ? esc(shortLabel(pages[i + 1])) : '') + ' &#8250;</button></footer>';
   pageEl.innerHTML = html;
-  pageEl.className = 'ted-page ted-pg-' + (ch ? 'chapter' : id) + ' ted-mode-' + prefs.mode + (ch && prefs.pen !== 'none' && hasNotes(ch) ? ' has-margin' : '');
+  pageEl.className = 'ted-page ted-pg-' + (ch ? 'chapter' : id) + ' ted-mode-view' + (ch ? ' ted-tab-' + tab : '');
   $('#ted-where').textContent = label(id);
   document.title = (id === 'cover' ? '' : label(id) + ' · ') + 'The Tesseract Editor Desk';
   if (location.hash !== '#/' + id) history.replaceState(null, '', '#/' + id);
-  if (prefs.mode === 'edit') requestAnimationFrame(() => $$('textarea', pageEl).forEach(autosize));
+  if (editingId && tab === 'ms') showEditor(editingId);
+  requestAnimationFrame(() => $$('textarea', pageEl).forEach(autosize));
   IMG.hydrate(pageEl);
+  READ.rendered(id);
 }
 const shortLabel = (id) => (chapterOf(id)?.kind === 'matter' ? 'Extras' : id.startsWith('ch') ? 'Ch ' + chapterOf(id).number : label(id));
 const hasNotes = (ch) => ch.blocks.some((b) => b.notes.some((n) => prefs.mode === 'edit' || !n.resolved));
@@ -60,10 +68,123 @@ function setPen(p) { prefs.pen = p; S.setPrefs(prefs); $('#ted-pen').value = p; 
 // ---------- block editing ----------
 function blockCtx(el) { const host = el.closest('.ted-blk'); if (!host) return null; const f = M.findBlock(book, host.dataset.id); return f && { ...f, host }; }
 function refreshChrome(host, b) {
-  host.className = host.className.replace(/ted-st-\w+/, 'ted-st-' + b.stage);
-  host.querySelector('.ted-pill').outerHTML = R.pillHtml(b);
-  host.querySelector('.ted-eb-actions').innerHTML = R.actionsHtml(b);
+  host.classList.toggle('is-approved', b.stage === 'approved');
+  const foot = host.querySelector('.ted-ms-foot');
+  if (foot) foot.outerHTML = MS.footHtml(b, b.notes.length);
+  updateCount();
 }
+function updateCount() {
+  const ch = chapterOf(current), el = pageEl.querySelector('.ted-ms-count');
+  if (ch && el) { const s = M.stats(ch); el.textContent = s.approved + ' of ' + s.total + ' approved'; }
+}
+// ---------- manuscript editor ----------
+function showEditor(id) {
+  const f = M.findBlock(book, id), host = document.getElementById('b-' + id);
+  if (!f || !host) { editingId = null; return; }
+  if (host.querySelector('.ted-ms-ed')) return;
+  editingId = id;
+  host.classList.add('is-editing');
+  host.querySelectorAll('.ted-p, .ted-h2, .ted-h3, .ted-quote, .ted-scene, .ted-ms-placeholder, .ted-ms-foot').forEach((el) => { el.hidden = true; });
+  host.insertAdjacentHTML('beforeend', MS.editorHtml(f.b));
+}
+function closeEditor() {
+  if (!editingId) return;
+  editingId = null; S.flush(); rerender();
+}
+// ---------- WYSIWYG selection ----------
+// Phones drop the selection when a toolbar button is tapped, so remember the last selection inside the editor.
+let savedRange = null;
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection(); if (!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0), ed = (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement)?.closest('.ted-ms-ed');
+  if (ed && ed.contains(r.endContainer)) savedRange = r.cloneRange();
+});
+// Keep the selection when a toolbar button is pressed (mouse and touch).
+pageEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });
+pageEl.addEventListener('mousedown', (e) => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });
+function editorRange(ed) {
+  const sel = getSelection();
+  if (sel && sel.rangeCount && ed.contains(sel.getRangeAt(0).startContainer) && ed.contains(sel.getRangeAt(0).endContainer)) return sel.getRangeAt(0);
+  if (savedRange && ed.contains(savedRange.startContainer) && ed.contains(savedRange.endContainer)) { sel.removeAllRanges(); sel.addRange(savedRange); return savedRange; }
+  return null;
+}
+const HL_COLORS = { y: '#fff1a3', g: '#c9ecc4', b: '#c6e2f5', p: '#f8cfe0' };
+const closestTag = (node, ed, tags) => { let n = node.nodeType === 1 ? node : node.parentElement; while (n && n !== ed) { if (tags.includes(n.tagName)) return n; n = n.parentElement; } return null; };
+function unwrap(el) { const p = el.parentNode; while (el.firstChild) p.insertBefore(el.firstChild, el); p.removeChild(el); el.parentNode?.normalize?.(); }
+// Wrap the range contents in a new element and select it.
+function wrapRange(range, el) {
+  const frag = range.extractContents();
+  el.appendChild(frag);
+  range.insertNode(el);
+  const sel = getSelection(); const r = document.createRange(); r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r); savedRange = r.cloneRange();
+}
+function removeMarks(root) { root.querySelectorAll('mark').forEach(unwrap); root.querySelectorAll('[style]').forEach((el) => { el.style.backgroundColor = ''; el.style.background = ''; if (!el.getAttribute('style')) el.removeAttribute('style'); }); }
+// Insert node at a collapsed range, splitting any formatting ancestors (up to "outer") so the node lands outside them.
+function insertSplitting(range, node, outer) {
+  let parent = range.startContainer, offset = range.startOffset;
+  if (parent.nodeType === 3) { const after = parent.splitText(offset); parent = after.parentNode; offset = [...parent.childNodes].indexOf(after); }
+  parent.insertBefore(node, parent.childNodes[offset] || null);
+  let child = node;
+  while (outer && child.parentNode && child.parentNode !== outer.parentNode) {
+    const par = child.parentNode;
+    const tail = par.cloneNode(false);
+    while (child.nextSibling) tail.appendChild(child.nextSibling);
+    par.parentNode.insertBefore(tail, par.nextSibling);
+    par.parentNode.insertBefore(child, tail);
+    if (!par.childNodes.length) par.remove();
+    if (!tail.childNodes.length) tail.remove();
+  }
+}
+function applyFormat(btn) {
+  const host = btn.closest('.ted-blk'), ed = host?.querySelector('.ted-ms-ed'); if (!ed) return;
+  const kind = btn.dataset.fmt;
+  ed.focus({ preventScroll: true });
+  const range = editorRange(ed);
+  if (!range) return;
+  if (kind === 'clear') {
+    if (range.collapsed) { // nothing selected: clear the whole paragraph
+      const codes = FMT.plainText(FMT.htmlToCodes(ed)); ed.textContent = codes;
+    } else {
+      const frag = range.extractContents(); const box = document.createElement('span'); box.appendChild(frag);
+      box.querySelectorAll('b, strong, i, em, s, strike, del, mark').forEach(unwrap);
+      box.querySelectorAll('[style]').forEach((el) => el.removeAttribute('style'));
+      const nodes = [...box.childNodes]; const first = nodes[0], last = nodes[nodes.length - 1];
+      range.insertNode(box); unwrap(box);
+      if (first) { const r = document.createRange(); r.setStartBefore(first); r.setEndAfter(last); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); savedRange = r.cloneRange(); }
+    }
+  } else if (kind === 'b' || kind === 'i' || kind === 's') {
+    const tags = kind === 'b' ? ['B', 'STRONG'] : kind === 'i' ? ['I', 'EM'] : ['S', 'STRIKE', 'DEL'];
+    const active = closestTag(range.commonAncestorContainer, ed, tags) || (!range.collapsed && [...ed.querySelectorAll(tags.join(','))].find((el) => range.intersectsNode(el) && el.contains(range.startContainer) && el.contains(range.endContainer)));
+    if (range.collapsed) {
+      document.execCommand(kind === 'b' ? 'bold' : kind === 'i' ? 'italic' : 'strikeThrough');
+    } else if (active) {
+      // toggle off: if the element holds exactly the selection, unwrap it; otherwise clear this format in the selection
+      const rr = document.createRange(); rr.selectNodeContents(active);
+      if (rr.toString() === range.toString()) { unwrap(active); }
+      else { const frag = range.extractContents(); const box = document.createElement('span'); box.appendChild(frag); box.querySelectorAll(tags.join(',')).forEach(unwrap); if (tags[0] === 'B') box.querySelectorAll('[style]').forEach((el) => { el.style.fontWeight = ''; }); const nodes = [...box.childNodes]; insertSplitting(range, box, active); unwrap(box); if (nodes[0]) { const r = document.createRange(); r.setStartBefore(nodes[0]); r.setEndAfter(nodes[nodes.length - 1]); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } }
+    } else {
+      wrapRange(range, document.createElement(kind));
+    }
+  } else if (kind.length === 2 && kind[0] === 'h') {
+    const col = kind[1];
+    if (range.collapsed) return;
+    const m = closestTag(range.startContainer, ed, ['MARK']);
+    const frag = range.extractContents(); const box = document.createElement('span'); box.appendChild(frag);
+    const had = m && m.classList.contains('hl-' + col);
+    removeMarks(box);
+    if (had) { const nodes = [...box.childNodes]; insertSplitting(range, box, m); unwrap(box); if (nodes[0]) { const r = document.createRange(); r.setStartBefore(nodes[0]); r.setEndAfter(nodes[nodes.length - 1]); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } }
+    else { const mk = document.createElement('mark'); mk.className = 'hl-' + col; mk.appendChild(box); unwrap(box); range.insertNode(mk); const r = document.createRange(); r.selectNodeContents(mk); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); savedRange = r.cloneRange(); }
+  }
+  ed.normalize();
+  ed.dispatchEvent(new Event('input', { bubbles: true }));
+}
+// Paste as plain text only.
+pageEl.addEventListener('paste', (e) => {
+  const ed = e.target.closest?.('.ted-ms-ed'); if (!ed) return;
+  e.preventDefault();
+  const text = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n');
+  document.execCommand('insertText', false, text);
+});
 // touch(b, 'raw', ...) stamps the fields just changed, so Dropbox sync can merge them per field.
 function touch(b, ...fields) { if (fields.length) M.stamp(b, ...fields); else b.updatedAt = Date.now(); S.save(); }
 function redrawBlock(host, b) {
@@ -80,18 +201,24 @@ function redrawBlock(host, b) {
 
 pageEl.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.hasAttribute('data-bnfield')) {
+    const nid = t.closest('[data-bn]').dataset.bn;
+    for (const ch of book.chapters) for (const b of ch.blocks) { const n = b.notes.find((x) => x.id === nid); if (n) { n.text = t.value; M.stamp(n, 'text'); touch(b); } }
+    return;
+  }
   const c = blockCtx(t); if (!c) return;
   const { b, host } = c;
   if (t.dataset.field) {
-    b[t.dataset.field] = t.value;
+    b[t.dataset.field] = t.classList.contains('ted-ms-ed') ? FMT.htmlToCodes(t) : FMT.cleanText(t.value);
     const was = b.stage;
-    if (b.stage === 'approved') { b.stage = 'polished'; delete b.approvedAt; delete b.approvedFor; toast('Edited after approval. Back to Polished, needs re-approval.'); }
-    else if (t.dataset.field === 'polished' && t.value.trim() && b.stage === 'raw') b.stage = 'polished';
-    else if (t.dataset.field === 'polished' && !t.value.trim() && b.stage === 'polished') b.stage = 'raw';
-    if (was !== b.stage) refreshChrome(host, b);
-    autosize(t); touch(b, t.dataset.field, ...(was !== b.stage ? ['stage'] : []));
+    if (b.stage === 'approved') { b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; delete b.approvedFor; toast('Edited after approval. It needs approval again.'); }
+    if (was !== b.stage) { host.classList.remove('is-approved'); updateCount(); }
+    if (!t.classList.contains('ted-ms-ed')) autosize(t); touch(b, t.dataset.field, ...(was !== b.stage ? ['stage'] : []));
   } else if (t.hasAttribute('data-notefield')) {
     const n = b.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); if (n) { n.text = t.value; M.stamp(n, 'text'); autosize(t); touch(b); }
+  } else if (t.hasAttribute('data-bnfield')) {
+    const nid = t.closest('[data-bn]').dataset.bn;
+    for (const c of book.chapters) for (const b of c.blocks) { const n = b.notes.find((x) => x.id === nid); if (n) { n.text = t.value; M.stamp(n, 'text'); touch(b); } }
   } else if (t.hasAttribute('data-terms')) {
     b.indexTerms = t.value.split(',').map((s) => s.trim()).filter(Boolean); touch(b, 'indexTerms');
   }
@@ -109,8 +236,9 @@ imgInput.addEventListener('change', async () => {
   if (!file || !imgTarget) return;
   try {
     const id = await IMG.addFromFile(file);
-    if (imgTarget.b) { imgTarget.b.image = id; touch(imgTarget.b, 'image'); redrawBlock(document.getElementById('b-' + imgTarget.b.id), imgTarget.b); }
-    else { imgTarget.ch.image = id; M.stamp(imgTarget.ch, 'image'); S.save(); rerender(); }
+    const tb = imgTarget.b && M.findBlock(book, imgTarget.b.id)?.b, tc = imgTarget.ch && chapterOf(imgTarget.ch.id); // re-find: a sync may have replaced the book
+    if (tb) { tb.image = id; touch(tb, 'image'); const h = document.getElementById('b-' + tb.id); if (h) redrawBlock(h, tb); }
+    else if (tc) { tc.image = id; M.stamp(tc, 'image'); S.save(); rerender(); }
     toast('Image added.');
   } catch (err) { toast('Could not read that image.'); console.error(err); }
 });
@@ -120,9 +248,23 @@ document.addEventListener('click', async (e) => {
   if (!t) return;
   if (t.dataset.go) { e.preventDefault(); go(t.dataset.go, { blk: t.dataset.blk }); return; }
   if (t.dataset.nav) { step(+t.dataset.nav); return; }
-  if (t.dataset.mode) { setMode(t.dataset.mode); return; }
+  if (t.dataset.tab) { if (tab !== t.dataset.tab) { editingId = null; tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
+  if (t.dataset.fmt) { applyFormat(t); return; }
   const act = t.dataset.act; if (!act) return;
   const ch = chapterOf(current);
+  if (act === 'bn-jump') { const blk = t.dataset.blk; tab = 'ms'; editingId = null; if (current) { rerender(false); } const el = document.getElementById('b-' + blk); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 1800); } return; }
+  if (act === 'bn-resolve' || act === 'bn-del') {
+    const nid = t.dataset.note;
+    for (const c of [ch]) {
+      const cn = (c.notes || []).find((n) => n.id === nid);
+      if (cn && act === 'bn-resolve') { cn.resolved = !cn.resolved; M.stamp(cn, 'resolved'); S.save(); rerender(); return; }
+      for (const b of c.blocks) { const n = b.notes.find((x) => x.id === nid); if (!n) continue;
+        if (act === 'bn-resolve') { n.resolved = !n.resolved; M.stamp(n, 'resolved'); touch(b); }
+        else { if (!confirm('Delete this note?')) return; b.notes = b.notes.filter((x) => x.id !== nid); (b.delNotes ||= {})[nid] = Date.now(); touch(b); }
+        rerender(); return; }
+    }
+    return;
+  }
   if (act === 'chimg-add') { imgTarget = { ch }; imgInput.click(); return; }
   if (act === 'chimg-del') { if (confirm('Remove the chapter image?')) { IMG.delImage(ch.image); ch.image = null; M.stamp(ch, 'image'); S.save(); rerender(); } return; }
   if (act === 'add') {
@@ -155,9 +297,26 @@ document.addEventListener('click', async (e) => {
       b.stage = b.stage === 'raw' ? 'polished' : 'raw'; touch(b, 'stage'); refreshChrome(host, b); break;
     case 'approve':
       if (!M.best(b).trim()) { toast('Write something first.'); return; }
-      if (await askPin('approve this ' + (b.type === 'para' ? 'paragraph' : 'sub-heading'))) { b.stage = 'approved'; b.approvedAt = Date.now(); b.approvedFor = M.textHash(M.best(b)); touch(b, 'stage'); refreshChrome(host, b); toast('Approved.'); }
+    { // The PIN dialog is async. A Dropbox sync may swap in a merged copy of the book meanwhile, so re-find the paragraph afterwards.
+      const seen = M.textHash(M.best(b)), id = b.id;
+      if (!(await askPin('approve this ' + (b.type === 'para' ? 'paragraph' : 'sub-heading')))) break;
+      const live = M.findBlock(book, id)?.b;
+      if (!live) { toast('That paragraph is no longer there.'); break; }
+      if (M.textHash(M.best(live)) !== seen) { toast('This paragraph changed on another device. Please read it again and approve.'); break; }
+      live.stage = 'approved'; live.approvedAt = Date.now(); live.approvedFor = seen; touch(live, 'stage');
+      const h = document.getElementById('b-' + id); if (h) refreshChrome(h, live); toast('Approved.');
       break;
+    }
     case 'reopen': b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; delete b.approvedFor; touch(b, 'stage'); refreshChrome(host, b); break;
+    case 'ms-edit': editingId = b.id; rerender(); document.querySelector('.ted-ms-ed')?.focus({ preventScroll: true }); break;
+    case 'ms-done': closeEditor(); break;
+    case 'ms-note': case 'ms-notes': {
+      if (act === 'ms-note') { const n = M.newNote('kannan'); b.notes.push(n); touch(b); }
+      editingId = null; tab = 'notes'; rerender(false);
+      const card = act === 'ms-note' ? [...pageEl.querySelectorAll('.ted-bn-item')].find((x) => x.dataset.bn === b.notes[b.notes.length - 1].id) : pageEl.querySelector('.ted-bn-link[data-blk="' + b.id + '"]')?.closest('.ted-bn-item');
+      if (card) { card.scrollIntoView({ block: 'center' }); card.classList.add('is-flash'); }
+      break;
+    }
     case 'note': {
       const n = M.newNote(t.dataset.by); b.notes.push(n); touch(b);
       if (prefs.pen !== 'both' && prefs.pen !== n.by) { prefs.pen = prefs.pen === 'none' ? n.by : 'both'; S.setPrefs(prefs); $('#ted-pen').value = prefs.pen; }
@@ -225,7 +384,7 @@ function onSyncApplied() {
   book = S.get(); pages = M.pageList(book);          // edits from now on go to the merged book
   if (!pages.includes(current)) { renderInto('toc'); return; }
   const a = document.activeElement;
-  if (a && a.matches('textarea, input') && pageEl.contains(a)) return; // never redraw under the cursor
+  if (a && a.matches('textarea, input, [contenteditable]') && pageEl.contains(a)) return; // never redraw under the cursor
   rerender();
 }
 setForgotHandler(SYNC.forgotPin);
@@ -233,12 +392,14 @@ SYNC.init({ onApplied: onSyncApplied });
 const authDone = SYNC.handleRedirect(); // strips ?code=... from the address at once, then finishes sign-in
 authDone.then((r) => { if (r?.ok && r.after === 'resetpin') resetPin().then((ok) => ok && toast('New PIN set.')); });
 
+READ.init({ getChapter: () => chapterOf(current), isReader: () => !!chapterOf(current) });
+
 // ---------- start ----------
 document.body.classList.toggle('ted-editing', prefs.mode === 'edit');
 $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === prefs.mode)));
 const start = location.hash.replace('#/', '');
 renderInto(pages.includes(start) ? start : 'cover');
-window.tedDebug = { get book() { return book; }, go, setMode, setPen, step };
+window.tedDebug = { get book() { return book; }, go, setMode, setPen, step, read: READ.debug };
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !new URLSearchParams(location.search).has('nosw')) {
   navigator.serviceWorker.register('sw.js').then((reg) => {

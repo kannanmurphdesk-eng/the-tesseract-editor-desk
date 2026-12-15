@@ -1,0 +1,18 @@
+/* Read aloud. Scoped to .ted-read-* and .ted-reading-aloud. */
+.ted-read-row { margin: 14px 0 0; }
+.ted-read-start { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--ted-rule); background: var(--ted-paper-2); color: var(--ted-ink-2); border-radius: 999px; padding: 6px 16px; font-family: var(--ted-sans); font-size: 14px; transition: background .15s, transform .1s; }
+.ted-read-start:hover { background: #efe4cf; }
+.ted-read-start:active { transform: scale(.97); }
+.ted-read-bar { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 20px); padding: 7px 9px; border: 1px solid var(--ted-rule); border-radius: 999px; background: rgba(251,246,236,.97); box-shadow: 0 12px 30px -12px rgba(40,25,10,.45); font-family: var(--ted-sans); animation: ted-read-in .25s var(--ted-ease); }
+.ted-read-bar[hidden] { display: none; }
+@keyframes ted-read-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+.ted-read-bar button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--ted-zendya); color: #fff; font-size: 13px; transition: transform .1s; }
+.ted-read-bar button:active { transform: scale(.94); }
+.ted-read-bar .ted-read-stop { background: var(--ted-paper-2); color: var(--ted-ink-2); border: 1px solid var(--ted-rule); font-size: 12px; }
+.ted-read-pos { font-size: 12.5px; color: var(--ted-muted); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.ted-read-bar select { height: 34px; border: 1px solid var(--ted-rule); border-radius: 999px; background: var(--ted-paper); color: var(--ted-ink); font-family: var(--ted-sans); font-size: 13px; padding: 0 8px; }
+.ted-read-voice { max-width: 170px; }
+.ted-blk.ted-read-now > .ted-blk-main { background: rgba(196,134,26,.13); box-shadow: 0 0 0 6px rgba(196,134,26,.13); border-radius: 6px; transition: background .25s; }
+.ted-reading-aloud .ted-page { padding-bottom: 96px; }
+@media (max-width: 520px) { .ted-read-voice { max-width: 104px; } .ted-read-bar { gap: 6px; } .ted-read-pos { min-width: 36px; } }
+@media (prefers-reduced-motion: reduce) { .ted-read-bar { animation: none; } }
