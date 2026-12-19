@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Tesseract Editor Desk</title>
 <meta name="description" content="Editor desk for the book The Tesseract by Kannan Mohanan.">
-<meta name="theme-color" content="#efe6d3">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -62,6 +62,14 @@
     <p class="ted-menu-h">Approval</p>
     <button type="button" data-m="pin">Change PIN</button>
   </div>
+</dialog>
+
+<dialog class="ted-dialog ted-imgdlg" id="ted-imgdlg" aria-labelledby="ted-imgdlg-title">
+  <h2 id="ted-imgdlg-title">Add image</h2>
+  <img id="ted-imgdlg-preview" alt="">
+  <label class="ted-imgdlg-lbl" for="ted-imgdlg-caption">Caption (optional)</label>
+  <input id="ted-imgdlg-caption" type="text" maxlength="200" autocomplete="off" placeholder="Write a caption">
+  <div class="ted-dlg-actions"><button type="button" id="ted-imgdlg-cancel">Cancel</button><button type="button" id="ted-imgdlg-ok">Add image</button></div>
 </dialog>
 
 <input type="file" id="ted-file-json" accept="application/json,.json" hidden>

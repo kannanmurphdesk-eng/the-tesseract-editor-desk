@@ -9,7 +9,6 @@ import { askPin, setForgotHandler, resetPin } from './pin.js';
 import * as SYNC from './sync.js';
 import { mergeBooks } from './merge.js';
 import { flip } from './flip.js';
-import * as READ from './read-aloud.js';
 import * as MS from './manuscript.js';
 import * as FMT from './fmt.js';
 
@@ -22,6 +21,7 @@ const pageEl = $('#ted-page');
 
 let tab = 'ms';          // 'ms' manuscript | 'notes' back notes
 let editingId = null;    // paragraph open in the editor
+let selectedId = null;   // v1.6.2: the paragraph or image tapped in the plain reading view; its controls show beneath it
 const ctx = () => ({ mode: 'view', pen: 'none', tab });
 const chapterOf = (id) => book.chapters.find((c) => c.id === id);
 const label = (id) => chapterOf(id)?.kind === 'matter' ? 'Front and back matter' : id === 'cover' ? 'Cover' : id === 'toc' ? 'Contents' : id === 'dashboard' ? 'Dashboard' : id === 'index' ? 'Index' : 'Ch ' + chapterOf(id).number + ' · ' + chapterOf(id).title;
@@ -38,9 +38,10 @@ function renderInto(id) {
   document.title = (id === 'cover' ? '' : label(id) + ' · ') + 'The Tesseract Editor Desk';
   if (location.hash !== '#/' + id) history.replaceState(null, '', '#/' + id);
   if (editingId && tab === 'ms') showEditor(editingId);
+  if (selectedId && tab === 'ms' && !editingId) document.getElementById('b-' + selectedId)?.classList.add('is-selected');
+  else if (tab !== 'ms' || editingId) selectedId = null;
   requestAnimationFrame(() => $$('textarea', pageEl).forEach(autosize));
   IMG.hydrate(pageEl);
-  READ.rendered(id);
 }
 const shortLabel = (id) => (chapterOf(id)?.kind === 'matter' ? 'Extras' : id.startsWith('ch') ? 'Ch ' + chapterOf(id).number : label(id));
 const hasNotes = (ch) => ch.blocks.some((b) => b.notes.some((n) => prefs.mode === 'edit' || !n.resolved));
@@ -48,6 +49,7 @@ const hasNotes = (ch) => ch.blocks.some((b) => b.notes.some((n) => prefs.mode ==
 async function go(id, { dir, blk } = {}) {
   if (!pages.includes(id)) id = 'cover';
   if (id === current && !blk) return;
+  if (editingId && id !== current) finishEdit(false);
   S.flush();
   const d = dir ?? (Math.sign(pages.indexOf(id) - pages.indexOf(current)) || 1);
   if (id === current) renderInto(id);
@@ -87,10 +89,30 @@ function showEditor(id) {
   host.querySelectorAll('.ted-p, .ted-h2, .ted-h3, .ted-quote, .ted-scene, .ted-ms-placeholder, .ted-ms-foot').forEach((el) => { el.hidden = true; });
   host.insertAdjacentHTML('beforeend', MS.editorHtml(f.b));
 }
-function closeEditor() {
-  if (!editingId) return;
-  editingId = null; S.flush(); rerender();
+// Snapshot taken when the editor opens, so Done can tell whether the text really changed and Cancel can undo.
+let editStart = null;
+function startSnapshot(id) {
+  const f = M.findBlock(book, id); if (!f) { editStart = null; return; }
+  const b = f.b, field = b.polished && b.polished.trim() ? 'polished' : 'raw';
+  editStart = { id, field, value: b[field], approved: b.stage === 'approved' };
 }
+// Finish the open edit. cancel=true restores the text from when the editor opened.
+function finishEdit(cancel = false) {
+  if (!editingId) return;
+  const id = editingId; editingId = null;
+  const f = M.findBlock(book, id);
+  if (f && editStart && editStart.id === id) {
+    const b = f.b, field = editStart.field;
+    if (cancel && b[field] !== editStart.value) { b[field] = editStart.value; touch(b, field); }
+    const changed = b[field] !== editStart.value;
+    if (!cancel && changed && b.stage === 'approved') {
+      b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; delete b.approvedFor; touch(b, 'stage');
+      toast('Edited after approval. It needs approval again.');
+    }
+  }
+  editStart = null; selectedId = null; S.flush(); rerender();
+}
+function closeEditor() { finishEdit(false); }
 // ---------- WYSIWYG selection ----------
 // Phones drop the selection when a toolbar button is tapped, so remember the last selection inside the editor.
 let savedRange = null;
@@ -210,10 +232,8 @@ pageEl.addEventListener('input', (e) => {
   const { b, host } = c;
   if (t.dataset.field) {
     b[t.dataset.field] = t.classList.contains('ted-ms-ed') ? FMT.htmlToCodes(t) : FMT.cleanText(t.value);
-    const was = b.stage;
-    if (b.stage === 'approved') { b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; delete b.approvedFor; toast('Edited after approval. It needs approval again.'); }
-    if (was !== b.stage) { host.classList.remove('is-approved'); updateCount(); }
-    if (!t.classList.contains('ted-ms-ed')) autosize(t); touch(b, t.dataset.field, ...(was !== b.stage ? ['stage'] : []));
+    // Approval is checked when the edit is finished (Done), not on every keystroke.
+    if (!t.classList.contains('ted-ms-ed')) autosize(t); touch(b, t.dataset.field);
   } else if (t.hasAttribute('data-notefield')) {
     const n = b.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); if (n) { n.text = t.value; M.stamp(n, 'text'); autosize(t); touch(b); }
   } else if (t.hasAttribute('data-bnfield')) {
@@ -229,11 +249,61 @@ pageEl.addEventListener('change', (e) => {
   if (t.dataset.act === 'type') { const c = blockCtx(t); c.b.type = t.value; touch(c.b, 'type'); const nh = redrawBlock(c.host, c.b); nh.querySelector('.ted-eb-more').hidden = false; }
 });
 
+
+// ---------- Manuscript images ----------
+const imgDlg = $('#ted-imgdlg');
+let imgDlgState = null;
+async function openImageDialog(file, target) {
+  let url;
+  if (!target.captionFor) { try { url = await IMG.shrinkToJpeg(file); } catch { toast('Could not read that image.'); return; } }
+  imgDlgState = { url, target };
+  $('#ted-imgdlg-title').textContent = target.captionFor ? 'Caption' : 'Add image';
+  $('#ted-imgdlg-ok').textContent = target.captionFor ? 'Save caption' : 'Add image';
+  const prev = $('#ted-imgdlg-preview');
+  if (target.captionFor) { prev.hidden = true; prev.removeAttribute('src'); } else { prev.hidden = false; prev.src = url; }
+  $('#ted-imgdlg-caption').value = target.caption || '';
+  imgDlg.showModal();
+  $('#ted-imgdlg-caption').focus();
+}
+function uniqueImagePath(chId) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
+  const used = new Set(); for (const c of book.chapters) for (const b of c.blocks) if (b.imagePath) used.add(b.imagePath);
+  let p = '/images/' + chId + '-' + stamp + '.jpg', n = 2;
+  while (used.has(p)) p = '/images/' + chId + '-' + stamp + '-' + n++ + '.jpg';
+  return p;
+}
+$('#ted-imgdlg-cancel').addEventListener('click', () => { imgDlgState = null; imgDlg.close(); });
+$('#ted-imgdlg-ok').addEventListener('click', async () => {
+  const st = imgDlgState; if (!st) return; imgDlgState = null;
+  const caption = FMT.cleanText($('#ted-imgdlg-caption').value).trim();
+  imgDlg.close();
+  if (st.target.captionFor) {
+    const live = M.findBlock(book, st.target.captionFor)?.b; if (!live) return;
+    if (caption) live.caption = caption; else delete live.caption;
+    M.stamp(live, 'caption'); S.save(); rerender(); return;
+  }
+  const afterId = st.target.msAfter;
+  const f = M.findBlock(book, afterId); if (!f) { toast('That paragraph is no longer there.'); return; }
+  const path = uniqueImagePath(f.ch.id);
+  await IMG.putImage(IMG.pathKeyOf(path), st.url);
+  IMG.queuePath(path);
+  const ts = Date.now();
+  const blk = { id: 'img-' + ts.toString(36) + '-' + Math.random().toString(36).slice(2, 8), type: 'image', source: '', raw: '', polished: '', stage: 'raw', notes: [], delNotes: {}, indexTerms: [], image: null, imagePath: path, updatedAt: ts, t: {} };
+  if (caption) blk.caption = caption;
+  const ch = f.ch; const i = ch.blocks.findIndex((x) => x.id === afterId);
+  ch.blocks.splice(i + 1, 0, blk); ch.orderTs = ts;
+  S.save(); rerender();
+  const el = document.getElementById('b-' + blk.id); el?.scrollIntoView({ block: 'center' });
+  const online = navigator.onLine && SYNC.isConnected?.();
+  toast(online ? 'Image added.' : 'Image saved on this device. It will upload to Dropbox when online.');
+  SYNC.syncSoon?.();
+});
 const imgInput = $('#ted-file-img');
 let imgTarget = null;
 imgInput.addEventListener('change', async () => {
   const file = imgInput.files[0]; imgInput.value = '';
   if (!file || !imgTarget) return;
+  if (imgTarget.msAfter) { await openImageDialog(file, imgTarget); return; }
   try {
     const id = await IMG.addFromFile(file);
     const tb = imgTarget.b && M.findBlock(book, imgTarget.b.id)?.b, tc = imgTarget.ch && chapterOf(imgTarget.ch.id); // re-find: a sync may have replaced the book
@@ -248,11 +318,11 @@ document.addEventListener('click', async (e) => {
   if (!t) return;
   if (t.dataset.go) { e.preventDefault(); go(t.dataset.go, { blk: t.dataset.blk }); return; }
   if (t.dataset.nav) { step(+t.dataset.nav); return; }
-  if (t.dataset.tab) { if (tab !== t.dataset.tab) { editingId = null; tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
+  if (t.dataset.tab) { if (tab !== t.dataset.tab) { finishEdit(false); tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
   if (t.dataset.fmt) { applyFormat(t); return; }
   const act = t.dataset.act; if (!act) return;
   const ch = chapterOf(current);
-  if (act === 'bn-jump') { const blk = t.dataset.blk; tab = 'ms'; editingId = null; if (current) { rerender(false); } const el = document.getElementById('b-' + blk); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 1800); } return; }
+  if (act === 'bn-jump') { const blk = t.dataset.blk; tab = 'ms'; finishEdit(false); if (current) { rerender(false); } const el = document.getElementById('b-' + blk); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 1800); } return; }
   if (act === 'bn-resolve' || act === 'bn-del') {
     const nid = t.dataset.note;
     for (const c of [ch]) {
@@ -307,15 +377,16 @@ document.addEventListener('click', async (e) => {
       const h = document.getElementById('b-' + id); if (h) refreshChrome(h, live); toast('Approved.');
       break;
     }
-    case 'reopen': b.stage = b.polished.trim() ? 'polished' : 'raw'; delete b.approvedAt; delete b.approvedFor; touch(b, 'stage'); refreshChrome(host, b); break;
-    case 'ms-edit': editingId = b.id; rerender(); document.querySelector('.ted-ms-ed')?.focus({ preventScroll: true }); break;
+    case 'ms-edit': editingId = b.id; startSnapshot(b.id); rerender(); document.querySelector('.ted-ms-ed')?.focus({ preventScroll: true }); break;
     case 'ms-done': closeEditor(); break;
-    case 'ms-note': case 'ms-notes': {
-      if (act === 'ms-note') { const n = M.newNote('kannan'); b.notes.push(n); touch(b); }
-      editingId = null; tab = 'notes'; rerender(false);
-      const card = act === 'ms-note' ? [...pageEl.querySelectorAll('.ted-bn-item')].find((x) => x.dataset.bn === b.notes[b.notes.length - 1].id) : pageEl.querySelector('.ted-bn-link[data-blk="' + b.id + '"]')?.closest('.ted-bn-item');
-      if (card) { card.scrollIntoView({ block: 'center' }); card.classList.add('is-flash'); }
-      break;
+    case 'ms-cancel': finishEdit(true); break;
+    case 'ms-image': imgTarget = { msAfter: b.id }; imgInput.click(); break;
+    case 'img-caption': imgTarget = null; openImageDialog(null, { captionFor: b.id, caption: b.caption || '' }); break;
+    case 'img-remove': {
+      if (!confirm('Remove this image from the chapter?')) break;
+      const ch = c.ch; ch.blocks.splice(c.i, 1); (ch.deleted ||= {})[b.id] = Date.now(); ch.orderTs = Date.now();
+      if (b.imagePath) IMG.unqueuePath(b.imagePath);
+      S.save(); rerender(); toast('Image removed.'); break;
     }
     case 'note': {
       const n = M.newNote(t.dataset.by); b.notes.push(n); touch(b);
@@ -392,14 +463,12 @@ SYNC.init({ onApplied: onSyncApplied });
 const authDone = SYNC.handleRedirect(); // strips ?code=... from the address at once, then finishes sign-in
 authDone.then((r) => { if (r?.ok && r.after === 'resetpin') resetPin().then((ok) => ok && toast('New PIN set.')); });
 
-READ.init({ getChapter: () => chapterOf(current), isReader: () => !!chapterOf(current) });
-
 // ---------- start ----------
 document.body.classList.toggle('ted-editing', prefs.mode === 'edit');
 $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === prefs.mode)));
 const start = location.hash.replace('#/', '');
 renderInto(pages.includes(start) ? start : 'cover');
-window.tedDebug = { get book() { return book; }, go, setMode, setPen, step, read: READ.debug };
+window.tedDebug = { get book() { return book; }, go, setMode, setPen, step };
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !new URLSearchParams(location.search).has('nosw')) {
   navigator.serviceWorker.register('sw.js').then((reg) => {
@@ -411,3 +480,28 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !new URLSea
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; S.flush(); location.reload(); } });
 }
+
+// ---------- v1.6.2: plain book reading; tap a paragraph or image to reveal its controls ----------
+(() => {
+  let down = null;
+  const interactive = 'button, a, input, textarea, select, label, [contenteditable], dialog';
+  pageEl.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { passive: true });
+  pageEl.addEventListener('click', (e) => {
+    if (tab !== 'ms' || !chapterOf(current) || editingId) return;
+    if (e.target.closest(interactive)) return;
+    const d = down; down = null;
+    if (d && (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || performance.now() - d.t > 600)) return; // a drag or long-press, not a tap
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim()) return;   // the user is selecting text
+    const host = e.target.closest('.ted-ms-blk');
+    const id = host && !host.classList.contains('is-editing') && host.querySelector('.ted-ms-foot') ? host.dataset.id : null;
+    const next = id && id !== selectedId ? id : null;
+    if (next === selectedId) return;
+    pageEl.querySelectorAll('.ted-ms-blk.is-selected').forEach((el) => el.classList.remove('is-selected'));
+    selectedId = next;
+    if (next) document.getElementById('b-' + next)?.classList.add('is-selected');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && selectedId) { selectedId = null; pageEl.querySelectorAll('.ted-ms-blk.is-selected').forEach((el) => el.classList.remove('is-selected')); }
+  });
+})();

@@ -125,6 +125,7 @@ async function cycle() {
     catch (e) { if (D.isConflict(e)) continue; throw e; } // someone wrote in between: merge again
   }
   await syncImages();
+  await uploadPendingPaths();
 }
 
 // ---------- images ----------
@@ -189,3 +190,17 @@ export async function forgotPin() {
   if (!confirm('Forgot your PIN? You will sign in to Dropbox again to prove it is you, then set a new PIN.')) return;
   S.flush(); await D.startAuth({ forceReauth: true, after: 'resetpin' });
 }
+
+// Upload images added from the Manuscript that are still waiting (offline or not connected when added).
+async function uploadPendingPaths() {
+  if (!D.connected() || !navigator.onLine) return;
+  for (const p of IMG.pendingPaths()) {
+    const url = await IMG.getImage(IMG.pathKeyOf(p)).catch(() => null);
+    if (!url) { IMG.unqueuePath(p); continue; }
+    try { await D.upload(p, IMG.dataUrlBytes(url), 'add'); }
+    catch (e) { if (!(D.isConflict(e))) throw e; }   // already there
+    IMG.unqueuePath(p);
+  }
+}
+export const isConnected = () => D.connected();
+export const syncSoon = () => { if (D.connected()) schedule(300); };

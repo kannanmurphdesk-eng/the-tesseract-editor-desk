@@ -59,7 +59,7 @@ export function normalise(data) {
       stage: STAGES.includes(b.stage) ? b.stage : 'raw',
       notes: (b.notes || []).map(normNote), delNotes: b.delNotes && typeof b.delNotes === 'object' ? { ...b.delNotes } : {},
       indexTerms: Array.isArray(b.indexTerms) ? b.indexTerms.filter(Boolean) : [],
-      image: b.image || null, ...(typeof b.imagePath === 'string' && b.imagePath ? { imagePath: b.imagePath } : {}), ...(typeof b.caption === 'string' && b.caption ? { caption: cleanText(b.caption) } : {}), updatedAt: b.updatedAt || 0, t: b.t && typeof b.t === 'object' ? { ...b.t } : undefined, approvedAt: b.approvedAt, approvedFor: b.approvedFor,
+      image: b.image || null, ...(typeof b.imagePath === 'string' && b.imagePath ? { imagePath: b.imagePath } : {}), ...(typeof b.caption === 'string' ? { caption: cleanText(b.caption) } : {}), updatedAt: b.updatedAt || 0, t: b.t && typeof b.t === 'object' ? { ...b.t } : undefined, approvedAt: b.approvedAt, approvedFor: b.approvedFor,
     }))),
   }));
   return base;

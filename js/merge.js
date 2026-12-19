@@ -50,7 +50,13 @@ export function mergeBlock(a, b) {
   o.notes = nm.notes; o.delNotes = nm.del;
   // Image blocks added by the helper script: keep their path and caption (newer block wins if both have one).
   const newer = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a, older = newer === a ? b : a;
-  for (const k of ['imagePath', 'caption']) { const v = newer[k] || older[k]; if (v) o[k] = v; }
+  { const v = newer.imagePath || older.imagePath; if (v) o.imagePath = v; }
+  // Caption: last writer wins by its own stamp, so a changed or cleared caption syncs too.
+  const capT = (x) => (x.t && x.t.caption) || x.updatedAt || 0;
+  const cn = capT(b) > capT(a) ? b : a, co = cn === a ? b : a;
+  const cap = typeof cn.caption === 'string' ? cn.caption : co.caption;
+  if (cap) o.caption = cap;
+  if ((a.t && a.t.caption) || (b.t && b.t.caption)) o.t.caption = Math.max(capT(a), capT(b));
   o.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0, ...Object.values(o.t));
   return o;
 }

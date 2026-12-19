@@ -1,7 +1,8 @@
 /* The Tesseract Editor Desk. Every selector is scoped to .ted-* classes so nothing leaks. */
 :root {
-  --ted-desk: #e4d8c1; --ted-paper: #fbf6ec; --ted-paper-2: #f3ead8; --ted-ink: #2a221d; --ted-ink-2: #5b4f45; --ted-muted: #8a7c6e;
-  --ted-rule: #ddcfb6; --ted-kannan: #a3322a; --ted-zendya: #2d5f80; --ted-raw: #a39887; --ted-pol: #c4861a; --ted-app: #3d7a4c;
+  --ted-desk: #f3f5f8; --ted-paper: #ffffff; --ted-paper-2: #f1f3f7; --ted-ink: #1b2233; --ted-ink-2: #414b5e; --ted-muted: #5d6779;
+  --ted-navy: #1b2a4a;
+  --ted-rule: #d8dde6; --ted-kannan: #a3322a; --ted-zendya: #2d5f80; --ted-raw: #a39887; --ted-pol: #c4861a; --ted-app: #3d7a4c;
   --ted-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, "Times New Roman", serif;
   --ted-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --ted-hand: "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Neue", "Chalkboard SE", var(--ted-serif);
@@ -16,16 +17,16 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 
 /* top bar */
 .ted-topbar { position: fixed; inset: 0 0 auto 0; z-index: 30; height: 50px; padding: 0 10px; padding-top: env(safe-area-inset-top); display: flex; align-items: center; gap: 8px;
-  background: color-mix(in srgb, var(--ted-desk) 82%, transparent); backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px); border-bottom: 1px solid rgba(60,40,20,.08); font-family: var(--ted-sans); font-size: 14px; }
+  background: color-mix(in srgb, var(--ted-desk) 82%, transparent); backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px); border-bottom: 1px solid rgba(27,42,74,.08); font-family: var(--ted-sans); font-size: 14px; }
 .ted-tb-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; min-width: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; transition: background .15s; }
-.ted-tb-btn:hover { background: rgba(60,40,20,.07); }
-.ted-tb-btn:active { background: rgba(60,40,20,.12); }
+.ted-tb-btn:hover { background: rgba(27,42,74,.07); }
+.ted-tb-btn:active { background: rgba(27,42,74,.12); }
 .ted-tb-btn svg { width: 20px; height: 20px; fill: currentColor; }
 .ted-tb-contents svg { fill: none; }
 .ted-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ted-ink-2); font-family: var(--ted-serif); font-style: italic; font-size: 15px; text-align: center; }
-.ted-seg { display: inline-flex; padding: 3px; border-radius: 11px; background: rgba(60,40,20,.08); }
+.ted-seg { display: inline-flex; padding: 3px; border-radius: 11px; background: rgba(27,42,74,.08); }
 .ted-seg button { border: 0; background: transparent; padding: 5px 13px; border-radius: 8px; font-weight: 500; color: var(--ted-ink-2); transition: background .18s var(--ted-ease), color .18s, box-shadow .18s; }
-.ted-seg button[aria-pressed="true"] { background: var(--ted-paper); color: var(--ted-ink); box-shadow: 0 1px 3px rgba(60,40,20,.18); }
+.ted-seg button[aria-pressed="true"] { background: var(--ted-paper); color: var(--ted-ink); box-shadow: 0 1px 3px rgba(27,42,74,.18); }
 .ted-pen-wrap { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 8px; border-radius: 10px; color: var(--ted-kannan); }
 .ted-pen-ico { font-size: 16px; }
 .ted-pen { border: 0; background: transparent; color: var(--ted-ink-2); padding: 4px 2px; max-width: 110px; }
@@ -33,8 +34,8 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 /* stage and page */
 .ted-stage { padding: calc(64px + env(safe-area-inset-top)) 16px 72px; min-height: 100vh; box-sizing: border-box; touch-action: pan-y; }
 .ted-page { position: relative; box-sizing: border-box; max-width: 720px; margin: 0 auto; min-height: calc(100vh - 140px); padding: 72px 76px 40px; background: var(--ted-paper);
-  background-image: linear-gradient(90deg, rgba(120,90,50,.07), transparent 28px); border-radius: 3px 6px 6px 3px;
-  box-shadow: 0 1px 2px rgba(60,40,20,.12), 0 12px 32px -12px rgba(60,40,20,.35); font-size: 19px; line-height: 1.68; }
+  background-image: linear-gradient(90deg, rgba(27,42,74,.05), transparent 28px); border-radius: 3px 6px 6px 3px;
+  box-shadow: 0 1px 2px rgba(27,42,74,.12), 0 12px 32px -12px rgba(27,42,74,.35); font-size: 19px; line-height: 1.68; }
 .ted-page.has-margin { --ted-margin: 230px; max-width: calc(720px + var(--ted-margin)); }
 .ted-page.ted-mode-edit { max-width: 860px; font-size: 17px; }
 .ted-page.ted-mode-edit.has-margin { max-width: calc(860px + var(--ted-margin)); }
@@ -44,7 +45,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-leaf { position: absolute; top: 0; height: 100vh; transform-style: preserve-3d; will-change: transform; }
 .ted-leaf > .ted-page-clone, .ted-leaf-shade { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .ted-leaf-back { position: absolute; left: 0; right: 0; transform: rotateY(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px 3px 3px 6px;
-  background: linear-gradient(270deg, rgba(120,90,50,.18), transparent 40px), var(--ted-paper-2); box-shadow: 0 10px 30px -12px rgba(60,40,20,.4); }
+  background: linear-gradient(270deg, rgba(27,42,74,.12), transparent 40px), var(--ted-paper-2); box-shadow: 0 10px 30px -12px rgba(27,42,74,.4); }
 .ted-leaf-under { transform: none; overflow: hidden; }
 .ted-leaf-under .ted-leaf-back { display: none; }
 .ted-page-clone { position: absolute; left: 0; width: 100%; max-width: none !important; margin: 0 !important; }
@@ -67,7 +68,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-empty { text-align: center; font-style: italic; color: var(--ted-muted); margin: 3em 0; }
 .ted-fine { font-family: var(--ted-sans); font-size: 12.5px; color: var(--ted-muted); margin-top: 18px; }
 .ted-fig { margin: 0 0 1.2em; }
-.ted-fig img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 2px; box-shadow: 0 2px 10px rgba(60,40,20,.15); }
+.ted-fig img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 2px; box-shadow: 0 2px 10px rgba(27,42,74,.15); }
 .ted-fig-ch { margin-bottom: 2em; }
 
 /* stage markers in view mode */
@@ -80,7 +81,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 /* blocks with margin notes */
 .ted-blk { position: relative; border-radius: 6px; transition: background-color .6s var(--ted-ease); }
 .has-margin .ted-blk { display: grid; grid-template-columns: minmax(0, 1fr) var(--ted-margin); column-gap: 26px; align-items: start; }
-.ted-blk.is-flash { background-color: rgba(196,134,26,.16); transition-duration: .1s; }
+.ted-blk.is-flash { background-color: rgba(27,42,74,.10); transition-duration: .1s; }
 .ted-notes { display: flex; flex-direction: column; gap: 8px; font-family: var(--ted-hand); font-size: 14.5px; line-height: 1.4; }
 .has-margin .ted-notes { padding-top: 2px; }
 .ted-blk > .ted-notes:not(:only-child) { margin-bottom: 14px; }
@@ -113,8 +114,8 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-eblk { margin: 0; padding: 14px 16px 12px; background: var(--ted-paper-2); border: 1px solid transparent; border-left: 3px solid var(--ted-raw); }
 .has-margin .ted-eblk { column-gap: 22px; }
 .ted-eblk.ted-st-polished { border-left-color: var(--ted-pol); }
-.ted-eblk.ted-st-approved { border-left-color: var(--ted-app); background: #eef1e4; }
-.ted-eblk:focus-within { border-color: var(--ted-rule); box-shadow: 0 2px 12px -6px rgba(60,40,20,.3); }
+.ted-eblk.ted-st-approved { border-left-color: var(--ted-app); background: #f1f7f2; }
+.ted-eblk:focus-within { border-color: var(--ted-rule); box-shadow: 0 2px 12px -6px rgba(27,42,74,.3); }
 .ted-eb-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-family: var(--ted-sans); font-size: 12.5px; }
 .ted-sp { flex: 1; }
 .ted-eb-type { color: var(--ted-muted); }
@@ -127,7 +128,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-ib:active { background: var(--ted-rule); }
 .ted-lbl { display: block; margin: 8px 0 2px; font-family: var(--ted-sans); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ted-muted); }
 .ted-ta { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--ted-rule); border-radius: 6px; padding: 8px 10px; background: var(--ted-paper); line-height: 1.6; resize: vertical; field-sizing: content; min-height: 2.6em; transition: border-color .15s, box-shadow .15s; }
-.ted-ta:focus { outline: none; border-color: #c2a979; box-shadow: 0 0 0 3px rgba(196,134,26,.15); }
+.ted-ta:focus { outline: none; border-color: var(--ted-navy); box-shadow: 0 0 0 3px rgba(27,42,74,.15); }
 .ted-ta-pol:placeholder-shown { background: transparent; border-style: dashed; }
 .ted-t-subheading .ted-ta { font-weight: 600; font-size: 1.12em; }
 .ted-t-subsub .ted-ta { font-style: italic; font-weight: 600; }
@@ -170,7 +171,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-toc { list-style: none; margin: 0; padding: 0; }
 .ted-toc li { margin: 0; }
 .ted-toc a { display: flex; align-items: baseline; gap: 14px; padding: 9px 4px; color: inherit; text-decoration: none; border-radius: 6px; transition: background .15s; cursor: pointer; }
-.ted-toc a:hover { background: rgba(196,134,26,.08); }
+.ted-toc a:hover { background: rgba(27,42,74,.06); }
 .ted-toc-num { width: 1.6em; flex: none; text-align: right; color: var(--ted-muted); font-variant-numeric: lining-nums tabular-nums; }
 .ted-toc-t { flex: 0 1 auto; }
 .ted-toc-lead { flex: 1; border-bottom: 1px dotted var(--ted-rule); transform: translateY(-5px); min-width: 20px; }
@@ -181,7 +182,7 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-stat { text-align: center; padding: 14px 6px; background: var(--ted-paper-2); border-radius: 10px; }
 .ted-stat b { display: block; font-size: 1.7em; font-weight: 500; line-height: 1.1; }
 .ted-stat span { font-family: var(--ted-sans); font-size: 12px; color: var(--ted-muted); }
-.ted-bar3 { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #ebe3d3; }
+.ted-bar3 { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #e3e7ee; }
 .ted-bar3 i { display: block; height: 100%; }
 .ted-b-a { background: var(--ted-app); } .ted-b-p { background: var(--ted-pol); } .ted-b-r { background: #cfc5b4; }
 .ted-legend { display: flex; gap: 16px; justify-content: center; margin: 10px 0 26px; font-family: var(--ted-sans); font-size: 12.5px; color: var(--ted-ink-2); }
@@ -191,8 +192,8 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-dash-head, .ted-dash-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(50px, .6fr) auto; gap: 14px; align-items: center; }
 .ted-dash-head { padding: 0 8px 6px; font-family: var(--ted-sans); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ted-muted); border-bottom: 1px solid var(--ted-rule); }
 .ted-dash-head > span:first-child { grid-column: 1 / 3; }
-.ted-dash-row { padding: 10px 8px; color: inherit; text-decoration: none; border-bottom: 1px solid rgba(221,207,182,.6); border-radius: 6px; transition: background .15s; cursor: pointer; font-size: .92em; }
-.ted-dash-row:hover { background: rgba(196,134,26,.08); }
+.ted-dash-row { padding: 10px 8px; color: inherit; text-decoration: none; border-bottom: 1px solid rgba(216,221,230,.9); border-radius: 6px; transition: background .15s; cursor: pointer; font-size: .92em; }
+.ted-dash-row:hover { background: rgba(27,42,74,.06); }
 .ted-dash-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ted-dash-name b { font-weight: 500; color: var(--ted-muted); margin-right: 4px; }
 .ted-dash-nums { display: grid; grid-template-columns: 40px 60px 64px 58px 46px 46px; column-gap: 2px; text-align: right; font-family: var(--ted-sans); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -215,9 +216,9 @@ body.ted { margin: 0; background: var(--ted-desk); color: var(--ted-ink); font-f
 .ted-pfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--ted-rule); font-family: var(--ted-sans); font-size: 13px; color: var(--ted-muted); }
 .ted-pnav { border: 0; background: none; padding: 8px 6px; color: var(--ted-ink-2); border-radius: 8px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ted-pnav:disabled { visibility: hidden; }
-.ted-pnav:active { background: rgba(60,40,20,.08); }
+.ted-pnav:active { background: rgba(27,42,74,.08); }
 .ted-side { position: fixed; top: 50%; z-index: 20; width: 44px; height: 64px; margin-top: -32px; border: 0; border-radius: 12px; background: transparent; color: var(--ted-ink-2); font-size: 34px; line-height: 1; opacity: .35; transition: opacity .18s, background .18s; }
-.ted-side:hover { opacity: .9; background: rgba(60,40,20,.06); }
+.ted-side:hover { opacity: .9; background: rgba(27,42,74,.06); }
 .ted-side-l { left: 8px; } .ted-side-r { right: 8px; }
 body.ted-editing .ted-side { display: none; }
 
@@ -249,10 +250,10 @@ body.ted-editing .ted-side { display: none; }
 .ted-menu-list button:disabled { opacity: .4; }
 
 /* toast */
-.ted-toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: 90vw; padding: 10px 16px; border-radius: 12px; background: #2a221d; color: #f7f0e3;
+.ted-toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: 90vw; padding: 10px 16px; border-radius: 12px; background: var(--ted-navy); color: #ffffff;
   font-family: var(--ted-sans); font-size: 14px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: transform .32s var(--ted-ease), opacity .2s; }
 .ted-toast.is-on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-.ted-toast-btn { border: 0; background: #f7f0e3; color: #2a221d; border-radius: 8px; padding: 4px 10px; font-weight: 600; }
+.ted-toast-btn { border: 0; background: #ffffff; color: var(--ted-navy); border-radius: 8px; padding: 4px 10px; font-weight: 600; }
 
 /* narrower screens */
 @media (max-width: 1100px) {

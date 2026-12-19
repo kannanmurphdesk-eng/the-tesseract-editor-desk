@@ -55,3 +55,22 @@ export async function hydrate(root) {
     if (url) img.src = url; else img.closest('figure')?.remove();
   }
 }
+
+// ---------- images added from the Manuscript (block.imagePath) ----------
+export const pathKeyOf = (p) => 'path:' + p;
+// Downscale a photo so its long edge is at most max px, and return a JPEG data URL.
+export async function shrinkToJpeg(file, max = 1600, q = 0.84) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  return c.toDataURL('image/jpeg', q);
+}
+export const dataUrlBytes = (url) => { const raw = atob(url.split(',')[1]); const a = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i); return a; };
+// Upload queue for images added while offline or before Dropbox is connected.
+const PEND = 'ted-img-pending';
+export const pendingPaths = () => { try { return JSON.parse(localStorage.getItem(PEND)) || []; } catch { return []; } };
+const setPending = (a) => localStorage.setItem(PEND, JSON.stringify([...new Set(a)]));
+export const queuePath = (p) => setPending([...pendingPaths(), p]);
+export const unqueuePath = (p) => setPending(pendingPaths().filter((x) => x !== p));

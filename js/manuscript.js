@@ -26,11 +26,10 @@ export function footHtml(b, noteCount) {
   const ok = approved(b);
   return '<div class="ted-ms-foot">' +
     '<span class="ted-ms-status' + (ok ? ' is-approved' : '') + '">' + (ok ? '&#10003; Approved' : 'Not approved') + '</span>' +
-    (noteCount ? '<button type="button" class="ted-ms-notes" data-act="ms-notes" title="See the notes on this paragraph">&#9998; ' + noteCount + '</button>' : '') +
     '<span class="ted-sp"></span>' +
-    (isImageBlock(b) ? '' : '<button type="button" class="ted-ms-btn" data-act="ms-edit">Edit</button>') +
-    '<button type="button" class="ted-ms-btn" data-act="ms-note">Note</button>' +
-    (ok ? '<button type="button" class="ted-ms-btn" data-act="reopen">Reopen</button>' : '<button type="button" class="ted-ms-btn ted-ms-approve" data-act="approve">Approve</button>') +
+    (isImageBlock(b) ? '<button type="button" class="ted-ms-btn" data-act="img-caption">Caption</button><button type="button" class="ted-ms-btn" data-act="img-remove">Remove</button>'
+      : '<button type="button" class="ted-ms-btn" data-act="ms-edit">Edit</button><button type="button" class="ted-ms-btn" data-act="ms-image">Image</button>') +
+    (ok ? '' : '<button type="button" class="ted-ms-btn ted-ms-approve" data-act="approve">Approve</button>') +
     '</div>';
 }
 function paraHtml(b) {
@@ -55,7 +54,7 @@ export function editorHtml(b) {
     '<span class="ted-fmt-sep"></span>' + hl('hy', 'yellow') + hl('hg', 'green') + hl('hb', 'blue') + hl('hp', 'pink') +
     '<button type="button" class="ted-fmt-clear" data-fmt="clear" title="Clear formatting">Clear</button></div>' +
     '<div class="ted-ms-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Paragraph text" data-field="' + field + '" spellcheck="true">' + (fmtHtml(b[field]) || '<br>') + '</div>' +
-    '<div class="ted-ms-editfoot"><span class="ted-ms-hint">Select words, then tap a format.</span><button type="button" class="ted-ms-btn ted-ms-done" data-act="ms-done">Done</button></div>';
+    '<div class="ted-ms-editfoot"><span class="ted-ms-hint">Select words, then tap a format.</span><span class="ted-ms-editbtns"><button type="button" class="ted-ms-btn" data-act="ms-cancel">Cancel</button><button type="button" class="ted-ms-btn ted-ms-done" data-act="ms-done">Done</button></span></div>';
 }
 
 // ---------- back notes ----------
@@ -80,7 +79,7 @@ export function backNotes(ch) {
   const sect = (title, items, empty) => '<section class="ted-bn-sec"><h2 class="ted-bn-h">' + title + ' <span>' + items.length + '</span></h2>' +
     (items.length ? '<ul class="ted-bn-list">' + items.map((x) => (Array.isArray(x) ? noteCard(x[0], ch, x[1], num.get(x[1].id) || '') : noteCard(x, ch, null, ''))).join('') + '</ul>' : '<p class="ted-bn-empty">' + empty + '</p>') + '</section>';
   return '<div class="ted-bn">' +
-    sect('Notes on paragraphs', para, 'No notes on paragraphs yet. Tap Note under a paragraph in the Manuscript to add one.') +
+    sect('Notes on paragraphs', para, 'No notes on paragraphs yet.') +
     sect('Red pen', redpen, 'No red pen notes yet.') +
     sect('Chapter notes', chapter, 'No chapter notes.') + '</div>';
 }
