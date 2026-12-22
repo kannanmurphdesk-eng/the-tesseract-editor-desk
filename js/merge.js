@@ -89,7 +89,12 @@ export function mergeChapter(a, b) {
   out.blocks = res.map((id) => all.get(id));
   out.deleted = deleted;
   const nm = mergeNotes(a.notes, b.notes, a.delNotes, b.delNotes);
-  out.notes = nm.notes;
+  out.notes = nm.notes;   // old notes are kept as they are
+  // v1.7.0 Back notes page: last writer wins by its own timestamp.
+  if (typeof a.backNotes === 'string' || typeof b.backNotes === 'string') {
+    const bn = lww(typeof a.backNotes === 'string' ? a.backNotes : '', a.backNotesUpdatedAt || 0, typeof b.backNotes === 'string' ? b.backNotes : '', b.backNotesUpdatedAt || 0);
+    out.backNotes = bn.v; out.backNotesUpdatedAt = bn.t;
+  }
   return out;
 }
 

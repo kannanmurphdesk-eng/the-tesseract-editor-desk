@@ -11,6 +11,7 @@ import { mergeBooks } from './merge.js';
 import { flip } from './flip.js';
 import * as MS from './manuscript.js';
 import * as FMT from './fmt.js';
+import * as BN from './backnotes.js';
 
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/manuscript.css'; document.head.append(l); }
 let book = S.load();
@@ -223,6 +224,7 @@ function redrawBlock(host, b) {
 
 pageEl.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.id === 'ted-bn-ed') { saveBackNotes(t); return; }
   if (t.hasAttribute('data-bnfield')) {
     const nid = t.closest('[data-bn]').dataset.bn;
     for (const ch of book.chapters) for (const b of ch.blocks) { const n = b.notes.find((x) => x.id === nid); if (n) { n.text = t.value; M.stamp(n, 'text'); touch(b); } }
@@ -318,8 +320,9 @@ document.addEventListener('click', async (e) => {
   if (!t) return;
   if (t.dataset.go) { e.preventDefault(); go(t.dataset.go, { blk: t.dataset.blk }); return; }
   if (t.dataset.nav) { step(+t.dataset.nav); return; }
-  if (t.dataset.tab) { if (tab !== t.dataset.tab) { finishEdit(false); tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
+  if (t.dataset.tab) { if (tab !== t.dataset.tab) { saveBackNotes(); finishEdit(false); tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
   if (t.dataset.fmt) { applyFormat(t); return; }
+  if (t.dataset.act === 'bn-red') { toggleRedPen(); return; }
   const act = t.dataset.act; if (!act) return;
   const ch = chapterOf(current);
   if (act === 'bn-jump') { const blk = t.dataset.blk; tab = 'ms'; finishEdit(false); if (current) { rerender(false); } const el = document.getElementById('b-' + blk); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 1800); } return; }
@@ -505,3 +508,82 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !new URLSea
     if (e.key === 'Escape' && selectedId) { selectedId = null; pageEl.querySelectorAll('.ted-ms-blk.is-selected').forEach((el) => el.classList.remove('is-selected')); }
   });
 })();
+
+// ---------- v1.7.0 Back notes page ----------
+let bnTimer = null;
+function saveBackNotes(ed = document.getElementById('ted-bn-ed')) {
+  clearTimeout(bnTimer); bnTimer = null;
+  const ch = chapterOf(current); if (!ed || !ch) return;
+  const codes = BN.bnCodesFromDom(ed);
+  if ((ch.backNotes ?? '') === codes) return;
+  ch.backNotes = codes; ch.backNotesUpdatedAt = Date.now(); S.save();
+}
+function scheduleBackNotes(ed) { clearTimeout(bnTimer); bnTimer = setTimeout(() => saveBackNotes(ed), 400); }
+pageEl.addEventListener('focusout', (e) => { if (e.target.id === 'ted-bn-ed') saveBackNotes(e.target); });
+// Paste as plain text only, so no outside formatting or HTML gets in.
+pageEl.addEventListener('paste', (e) => {
+  const ed = e.target.closest?.('#ted-bn-ed'); if (!ed) return;
+  e.preventDefault();
+  const text = (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
+  document.execCommand('insertText', false, text);
+});
+let bnRange = null;
+const bnSelIn = (ed) => { const s = getSelection(); if (!s || !s.rangeCount) return null; const r = s.getRangeAt(0); return ed.contains(r.commonAncestorContainer) ? r : null; };
+document.addEventListener('selectionchange', () => {
+  const ed = document.getElementById('ted-bn-ed'); if (!ed) return;
+  const r = bnSelIn(ed); if (r) bnRange = r.cloneRange();
+  const btn = pageEl.querySelector('.ted-bnp-red');
+  if (btn && r) { btn.setAttribute('aria-pressed', String(!!markOf(r.startContainer, ed) || [...ed.querySelectorAll('mark.hl-r')].some((m) => !r.collapsed && r.intersectsNode(m)))); }
+});
+// Keep the selection when the Red pen button is pressed (mouse and touch).
+pageEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act="bn-red"]')) e.preventDefault(); });
+function markOf(node, ed) { const el = node.nodeType === 1 ? node : node.parentElement; const m = el?.closest('mark.hl-r'); return m && ed.contains(m) ? m : null; }
+function unwrapMark(m) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); m.remove(); p.normalize(); }
+function toggleRedPen() {
+  const ed = document.getElementById('ted-bn-ed'); if (!ed) return;
+  const range = bnSelIn(ed) || (bnRange && ed.contains(bnRange.commonAncestorContainer) ? bnRange : null);
+  ed.focus({ preventScroll: true });
+  if (!range || range.collapsed) { toast('Select some words first, then tap Red pen.'); return; }
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  const touched = [...ed.querySelectorAll('mark.hl-r')].filter((m) => range.intersectsNode(m) && m.textContent && range.toString().includes(m.textContent.slice(0, 1)) );
+  const all = [...ed.querySelectorAll('mark.hl-r')].filter((m) => { const rr = document.createRange(); rr.selectNodeContents(m); return range.compareBoundaryPoints(Range.END_TO_START, rr) < 0 && range.compareBoundaryPoints(Range.START_TO_END, rr) > 0; });
+  if (all.length) {
+    const anchor = range.cloneRange();
+    all.forEach(unwrapMark);
+    try { sel.removeAllRanges(); sel.addRange(anchor); bnRange = anchor.cloneRange(); } catch { bnRange = null; }
+  } else {
+    const frag = range.extractContents();
+    const mk = document.createElement('mark'); mk.className = 'hl-r'; mk.appendChild(frag);
+    range.insertNode(mk); mk.normalize();
+    const r = document.createRange(); r.selectNodeContents(mk); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange();
+  }
+  ed.normalize();
+  saveBackNotes(ed);
+}
+
+// ---------- v1.7.0 cover page: version number and Refresh ----------
+async function refreshApp(btn) {
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = 'Refreshing…';
+  saveBackNotes(); S.flush();
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+      if (reg) {
+        await reg.update().catch(() => {});
+        const w = reg.waiting || reg.installing;
+        if (w) {
+          // a new version is ready: activate it; controllerchange reloads the page
+          if (reg.waiting) reg.waiting.postMessage('skipWaiting');
+          else w.addEventListener('statechange', () => { if (w.state === 'installed' && reg.waiting) reg.waiting.postMessage('skipWaiting'); });
+          setTimeout(() => location.reload(), 4000);   // safety net if activation does not reload
+          return;
+        }
+      }
+    }
+    if (SYNC.isConnected() && navigator.onLine) { await SYNC.syncNow(); toast('Synced.'); }
+    else toast('Up to date.');
+    setTimeout(() => location.reload(), 900);
+  } catch (e) { console.error(e); location.reload(); }
+}
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-act="refresh-app"]'); if (t) refreshApp(t); });

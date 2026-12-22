@@ -2,6 +2,7 @@
 import { esc, inlineMd } from './util.js';
 import { best, stats, isDivider, isMatter } from './model.js';
 import { fmtHtml, plainText } from './fmt.js';
+import { backNotesPage } from './backnotes.js';
 
 export const isScene = (t) => /^\s*(\*\s*){3}$/.test(t) || /^\s*<i>\s*<\/i>\s*\\?\*\s*$/.test(t);
 export const isImageBlock = (b) => b.type === 'image';
@@ -88,11 +89,10 @@ export function backNotes(ch) {
 export function chapter(ch, ctx) {
   const s = stats(ch);
   const tab = ctx.tab === 'notes' ? 'notes' : 'ms';
-  let noteTotal = (ch.notes || []).length; for (const b of ch.blocks) noteTotal += b.notes.length;
   const head = '<header class="ted-ch-head"><p class="ted-kicker">' + (isMatter(ch) ? 'Extras' : romanish(ch.number)) + '</p><h1 class="ted-h1 ted-ch-title">' + esc(ch.title) + '</h1>' +
-    '<div class="ted-tabs" role="tablist"><button type="button" role="tab" data-tab="ms" aria-selected="' + (tab === 'ms') + '">Manuscript</button><button type="button" role="tab" data-tab="notes" aria-selected="' + (tab === 'notes') + '">Back notes' + (noteTotal ? ' <span class="ted-tabs-n">' + noteTotal + '</span>' : '') + '</button></div>' +
+    '<div class="ted-tabs" role="tablist"><button type="button" role="tab" data-tab="ms" aria-selected="' + (tab === 'ms') + '">Manuscript</button><button type="button" role="tab" data-tab="notes" aria-selected="' + (tab === 'notes') + '">Back notes</button></div>' +
     (tab === 'ms' ? '<p class="ted-ch-meta ted-ms-count">' + s.approved + ' of ' + s.total + ' approved</p>' : '') + '</header>';
-  if (tab === 'notes') return head + backNotes(ch);
+  if (tab === 'notes') return head + backNotesPage(ch);   // v1.7.0: one plain editable note page
   let body = ch.blocks.filter((b) => !isDivider(b)).map(paraHtml).join('');
   const first = ch.blocks.find((b) => !isDivider(b) && best(b).trim());
   if (!isMatter(ch) && first && first.type === 'para' && /^[A-Za-z]/.test(plainText(best(first)).trim())) body = body.replace('class="ted-p"', 'class="ted-p ted-dropcap"');

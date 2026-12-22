@@ -8,7 +8,8 @@ export function cover(book) {
   return '<div class="ted-cover">' +
     '<button type="button" class="ted-cover-book" data-go="toc" aria-label="Open the book"><img src="assets/cover.jpg" alt="' + esc(book.book.title) + ' by ' + esc(book.book.author) + '" width="288" height="512" decoding="async"><i class="ted-cover-spine" aria-hidden="true"></i></button>' +
     '<button type="button" class="ted-cover-open" data-go="toc">Open the book</button>' +
-    '<p class="ted-cover-desk"><img src="assets/logo.svg" alt="" width="18" height="16"> Editor Desk</p></div>';
+    '<p class="ted-cover-desk"><img src="assets/logo.svg" alt="" width="18" height="16"> Editor Desk</p>' +
+    '<p class="ted-cover-ver"><span id="ted-version">v' + (self.TED_VERSION || '') + '</span> <span aria-hidden="true">&middot;</span> <button type="button" class="ted-cover-refresh" data-act="refresh-app">Refresh</button></p></div>';
 }
 
 export function toc(book, pages) {

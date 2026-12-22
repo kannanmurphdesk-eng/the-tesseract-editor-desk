@@ -292,3 +292,7 @@ body.ted-editing .ted-side { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ted *, .ted *::before, .ted *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+/* v1.7.0 cover: version number and Refresh */
+.ted-cover-ver { display: inline-flex; align-items: center; gap: 8px; margin: -8px 0 0; font-family: var(--ted-sans); font-size: 12.5px; color: var(--ted-muted); }
+.ted-cover-refresh { border: 0; background: none; padding: 4px 2px; font: inherit; color: var(--ted-ink-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ted-cover-refresh:disabled { opacity: .6; cursor: default; }

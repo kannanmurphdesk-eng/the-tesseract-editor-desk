@@ -54,6 +54,7 @@ export function normalise(data) {
     t: c.t && typeof c.t === 'object' ? { ...c.t } : {}, orderTs: c.orderTs || 0, deleted: c.deleted && typeof c.deleted === 'object' ? { ...c.deleted } : {},
     sources: Array.isArray(c.sources) ? c.sources.slice() : [],
     notes: (c.notes || []).map(normNote),
+    ...(typeof c.backNotes === 'string' ? { backNotes: cleanText(c.backNotes), backNotesUpdatedAt: Number(c.backNotesUpdatedAt) || 0 } : {}),   // v1.7.0 Back notes page
     blocks: dedupeIds((c.blocks || []).map((b) => ({
       id: b.id || uid('b'), type: TYPES[b.type] || b.type === 'divider' || b.type === 'image' ? b.type : 'para', source: b.source || '', raw: cleanText(b.raw ?? ''), polished: cleanText(b.polished ?? ''),
       stage: STAGES.includes(b.stage) ? b.stage : 'raw',
