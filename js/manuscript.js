@@ -31,6 +31,7 @@ export function footHtml(b, noteCount) {
     (isImageBlock(b) ? '<button type="button" class="ted-ms-btn" data-act="img-caption">Caption</button><button type="button" class="ted-ms-btn" data-act="img-remove">Remove</button>'
       : '<button type="button" class="ted-ms-btn" data-act="ms-edit">Edit</button><button type="button" class="ted-ms-btn" data-act="ms-image">Image</button>') +
     (ok ? '' : '<button type="button" class="ted-ms-btn ted-ms-approve" data-act="approve">Approve</button>') +
+    '<button type="button" class="ted-ms-btn ted-ms-add" data-act="ms-add-para" title="Add a paragraph after this one">+ Paragraph</button>' +
     '</div>';
 }
 function paraHtml(b) {
@@ -45,7 +46,7 @@ function paraHtml(b) {
   return '<div class="ted-blk ted-ms-blk' + (approved(b) ? ' is-approved' : '') + '" id="b-' + b.id + '" data-id="' + b.id + '">' +
     (b.image || b.imagePath ? imgFigure(b) : '') + bodyHtml(b) + (isScene(txt) ? '' : footHtml(b, b.notes.length)) + '</div>';
 }
-export function editorHtml(b) {
+export function editorHtml(b, isNew = false) {
   const field = b.polished && b.polished.trim() ? 'polished' : 'raw';
   const hl = (k, name) => '<button type="button" class="ted-fmt-hl hl-' + k[1] + '" data-fmt="' + k + '" aria-label="Highlight ' + name + '" title="Highlight ' + name + '"></button>';
   return '<div class="ted-fmt" role="toolbar" aria-label="Formatting">' +
@@ -55,7 +56,7 @@ export function editorHtml(b) {
     '<span class="ted-fmt-sep"></span>' + hl('hy', 'yellow') + hl('hg', 'green') + hl('hb', 'blue') + hl('hp', 'pink') +
     '<button type="button" class="ted-fmt-clear" data-fmt="clear" title="Clear formatting">Clear</button></div>' +
     '<div class="ted-ms-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Paragraph text" data-field="' + field + '" spellcheck="true">' + (fmtHtml(b[field]) || '<br>') + '</div>' +
-    '<div class="ted-ms-editfoot"><span class="ted-ms-hint">Select words, then tap a format.</span><span class="ted-ms-editbtns"><button type="button" class="ted-ms-btn" data-act="ms-cancel">Cancel</button><button type="button" class="ted-ms-btn ted-ms-done" data-act="ms-done">Done</button></span></div>';
+    '<div class="ted-ms-editfoot"><span class="ted-ms-hint">Select words, then tap a format.</span><span class="ted-ms-editbtns"><button type="button" class="ted-ms-btn" data-act="ms-cancel">Cancel</button><button type="button" class="ted-ms-btn ted-ms-done" data-act="ms-done">' + (isNew ? 'Save' : 'Done') + '</button></span></div>';
 }
 
 // ---------- back notes ----------
@@ -96,7 +97,7 @@ export function chapter(ch, ctx) {
   let body = ch.blocks.filter((b) => !isDivider(b)).map(paraHtml).join('');
   const first = ch.blocks.find((b) => !isDivider(b) && best(b).trim());
   if (!isMatter(ch) && first && first.type === 'para' && /^[A-Za-z]/.test(plainText(best(first)).trim())) body = body.replace('class="ted-p"', 'class="ted-p ted-dropcap"');
-  if (!body) body = '<p class="ted-empty">This chapter is waiting for its first words.</p>';
+  if (!body) body = '<div class="ted-empty ted-ms-emptych">This chapter is waiting for its first words.<br><button type="button" class="ted-ms-btn ted-ms-add" data-act="ms-add-para" data-first="1">+ Paragraph</button></div>';
   const chImg = ch.image ? '<figure class="ted-fig ted-fig-ch"><img data-img="' + esc(ch.image) + '" alt=""></figure>' : '';
   return head + chImg + '<div class="ted-ch-body ted-ms-body">' + body + '</div>';
 }

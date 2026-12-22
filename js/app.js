@@ -22,6 +22,7 @@ const pageEl = $('#ted-page');
 
 let tab = 'ms';          // 'ms' manuscript | 'notes' back notes
 let editingId = null;    // paragraph open in the editor
+let newParaId = null;    // v1.8.0: the paragraph just added with + Paragraph, until it is saved or discarded
 let selectedId = null;   // v1.6.2: the paragraph or image tapped in the plain reading view; its controls show beneath it
 const ctx = () => ({ mode: 'view', pen: 'none', tab });
 const chapterOf = (id) => book.chapters.find((c) => c.id === id);
@@ -88,7 +89,7 @@ function showEditor(id) {
   editingId = id;
   host.classList.add('is-editing');
   host.querySelectorAll('.ted-p, .ted-h2, .ted-h3, .ted-quote, .ted-scene, .ted-ms-placeholder, .ted-ms-foot').forEach((el) => { el.hidden = true; });
-  host.insertAdjacentHTML('beforeend', MS.editorHtml(f.b));
+  host.insertAdjacentHTML('beforeend', MS.editorHtml(f.b, newParaId === id));
 }
 // Snapshot taken when the editor opens, so Done can tell whether the text really changed and Cancel can undo.
 let editStart = null;
@@ -101,6 +102,15 @@ function startSnapshot(id) {
 function finishEdit(cancel = false) {
   if (!editingId) return;
   const id = editingId; editingId = null;
+  if (newParaId === id) {   // v1.8.0: a brand-new paragraph that is cancelled or left empty is discarded
+    newParaId = null;
+    const f0 = M.findBlock(book, id);
+    if (f0 && (cancel || !M.best(f0.b).trim())) {
+      const ch = f0.ch; ch.blocks.splice(f0.i, 1); (ch.deleted ||= {})[id] = Date.now(); ch.orderTs = Date.now();
+      editStart = null; selectedId = null; S.flush(); rerender(); return;
+    }
+    if (f0) toast('Paragraph added.');
+  }
   const f = M.findBlock(book, id);
   if (f && editStart && editStart.id === id) {
     const b = f.b, field = editStart.field;
@@ -323,6 +333,17 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.tab) { if (tab !== t.dataset.tab) { saveBackNotes(); finishEdit(false); tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
   if (t.dataset.fmt) { applyFormat(t); return; }
   if (t.dataset.act === 'bn-red') { toggleRedPen(); return; }
+  if (t.dataset.act === 'ms-add-para') {
+    const c = blockCtx(t);
+    if (editingId) finishEdit(false);
+    const ch2 = c ? c.ch : chapterOf(current); if (!ch2) return;
+    const nb = M.newBlock('para', '');
+    const at = c ? c.i + 1 : ch2.blocks.length;
+    ch2.blocks.splice(at, 0, nb); ch2.orderTs = Date.now(); S.save();
+    newParaId = nb.id; editingId = nb.id; startSnapshot(nb.id); rerender();
+    const ed = document.querySelector('.ted-ms-ed'); if (ed) { ed.focus({ preventScroll: true }); document.getElementById('b-' + nb.id)?.scrollIntoView({ block: 'center' }); }
+    return;
+  }
   const act = t.dataset.act; if (!act) return;
   const ch = chapterOf(current);
   if (act === 'bn-jump') { const blk = t.dataset.blk; tab = 'ms'; finishEdit(false); if (current) { rerender(false); } const el = document.getElementById('b-' + blk); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 1800); } return; }

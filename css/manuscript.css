@@ -82,3 +82,8 @@ mark.hl-p { background: #f8cfe0; color: inherit; border-radius: 2px; }
 .ted-bnp-ed { display: block; width: 100%; box-sizing: border-box; min-height: 55vh; padding: 14px 4px 40px; border: 0; outline: none; background: transparent; font-family: var(--ted-serif); font-size: 1.02em; line-height: 1.7; color: var(--ted-ink); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; -webkit-user-select: text; user-select: text; cursor: text; }
 .ted-bnp-ed:empty::before { content: attr(data-placeholder); color: #9aa3b2; pointer-events: none; }
 .ted-bnp-ed mark.hl-r { background: #fbd9d6; color: #8e241d; border-radius: 2px; padding: 0 1px; }
+/* v1.8.0: + Paragraph in the tapped block's action bar, and on an empty chapter. */
+.ted-ms-add { border-style: dashed; color: var(--ted-navy); }
+.ted-ms-emptych .ted-ms-add { margin-top: 14px; border-style: dashed; }
+@media (max-width: 520px) { .ted-ms-foot { gap: 5px; flex-wrap: nowrap; } .ted-ms-foot .ted-ms-btn { padding: 3px 8px; font-size: 12px; white-space: nowrap; } .ted-ms-foot .ted-ms-status { white-space: nowrap; font-size: 12px; } }
+@media (max-width: 350px) { .ted-ms-foot { flex-wrap: wrap; } }
