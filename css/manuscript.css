@@ -87,3 +87,6 @@ mark.hl-p { background: #f8cfe0; color: inherit; border-radius: 2px; }
 .ted-ms-emptych .ted-ms-add { margin-top: 14px; border-style: dashed; }
 @media (max-width: 520px) { .ted-ms-foot { gap: 5px; flex-wrap: nowrap; } .ted-ms-foot .ted-ms-btn { padding: 3px 8px; font-size: 12px; white-space: nowrap; } .ted-ms-foot .ted-ms-status { white-space: nowrap; font-size: 12px; } }
 @media (max-width: 350px) { .ted-ms-foot { flex-wrap: wrap; } }
+/* v1.9.0: approved paragraphs show their text in dark green (#1b5e20, about 7.9:1 on white). Not approved stays black. */
+.ted-ms-blk.is-approved > .ted-p, .ted-ms-blk.is-approved > .ted-h2, .ted-ms-blk.is-approved > .ted-h3, .ted-ms-blk.is-approved > .ted-quote { color: #1b5e20; }
+.ted-ms-blk.is-approved > .ted-p.ted-dropcap::first-letter { color: #1b5e20; }
