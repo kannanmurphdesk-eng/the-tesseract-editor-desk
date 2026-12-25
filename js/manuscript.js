@@ -32,6 +32,8 @@ export function footHtml(b, noteCount) {
       : '<button type="button" class="ted-ms-btn" data-act="ms-edit">Edit</button><button type="button" class="ted-ms-btn" data-act="ms-image">Image</button>') +
     (ok ? '' : '<button type="button" class="ted-ms-btn ted-ms-approve" data-act="approve">Approve</button>') +
     '<button type="button" class="ted-ms-btn ted-ms-add" data-act="ms-add-para" title="Add a paragraph after this one">+ Paragraph</button>' +
+    // v1.10.0: Delete a paragraph or sub-heading (asks first; an approved one also needs the PIN). Images keep Remove.
+    (isImageBlock(b) ? '' : '<button type="button" class="ted-ms-btn ted-ms-del" data-act="ms-del" title="Delete this ' + (b.type === 'para' ? 'paragraph' : 'sub-heading') + '">Delete</button>') +
     '</div>';
 }
 function paraHtml(b) {

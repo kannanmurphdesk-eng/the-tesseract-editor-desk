@@ -333,6 +333,7 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.tab) { if (tab !== t.dataset.tab) { saveBackNotes(); finishEdit(false); tab = t.dataset.tab; rerender(false); scrollTo(0, 0); } return; }
   if (t.dataset.fmt) { applyFormat(t); return; }
   if (t.dataset.act === 'bn-red') { toggleRedPen(); return; }
+  if (t.dataset.act === 'bn-hl') { toggleBnHighlight(t.dataset.hl); return; }
   if (t.dataset.act === 'ms-add-para') {
     const c = blockCtx(t);
     if (editingId) finishEdit(false);
@@ -406,6 +407,24 @@ document.addEventListener('click', async (e) => {
     case 'ms-cancel': finishEdit(true); break;
     case 'ms-image': imgTarget = { msAfter: b.id }; imgInput.click(); break;
     case 'img-caption': imgTarget = null; openImageDialog(null, { captionFor: b.id, caption: b.caption || '' }); break;
+    case 'ms-del': {
+      // v1.10.0: Delete from the tapped paragraph's controls. Same removal and ch.deleted record as the old delete, so sync does not bring it back.
+      const kind = b.type === 'para' ? 'paragraph' : 'sub-heading';
+      if (!confirm('Delete this ' + kind + '?' + (b.stage === 'approved' ? ' It is approved.' : '') + ' This cannot be undone.')) break;
+      const id = b.id;
+      // An approved paragraph is protected by Kannan's PIN, the same PIN that approves it.
+      if (b.stage === 'approved' && !(await askPin('delete this approved ' + kind))) break;
+      const live = M.findBlock(book, id);   // a sync may have replaced the book while a dialog was open
+      if (!live) { toast('That ' + kind + ' is no longer there.'); break; }
+      if (live.b.stage === 'approved' && b.stage !== 'approved' && !(await askPin('delete this approved ' + kind))) break;
+      const again = M.findBlock(book, id); if (!again) { toast('That ' + kind + ' is no longer there.'); break; }
+      again.ch.blocks.splice(again.i, 1); (again.ch.deleted ||= {})[id] = Date.now(); again.ch.orderTs = Date.now();
+      if (again.b.image) IMG.delImage(again.b.image);
+      if (again.b.imagePath) IMG.unqueuePath(again.b.imagePath);
+      if (selectedId === id) selectedId = null;
+      S.save(); rerender(); toast(kind[0].toUpperCase() + kind.slice(1) + ' deleted.');
+      break;
+    }
     case 'img-remove': {
       if (!confirm('Remove this image from the chapter?')) break;
       const ch = c.ch; ch.blocks.splice(c.i, 1); (ch.deleted ||= {})[b.id] = Date.now(); ch.orderTs = Date.now();
@@ -555,9 +574,11 @@ document.addEventListener('selectionchange', () => {
   const r = bnSelIn(ed); if (r) bnRange = r.cloneRange();
   const btn = pageEl.querySelector('.ted-bnp-red');
   if (btn && r) { btn.setAttribute('aria-pressed', String(!!markOf(r.startContainer, ed) || [...ed.querySelectorAll('mark.hl-r')].some((m) => !r.collapsed && r.intersectsNode(m)))); }
+  if (r) for (const hb of pageEl.querySelectorAll('.ted-bnp-hl')) { const col = hb.dataset.hl; hb.setAttribute('aria-pressed', String(!r.collapsed && !!bnColourAt(r.startContainer, ed, col))); }
 });
 // Keep the selection when the Red pen button is pressed (mouse and touch).
-pageEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act="bn-red"]')) e.preventDefault(); });
+pageEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act="bn-red"], [data-act="bn-hl"]')) e.preventDefault(); });
+pageEl.addEventListener('mousedown', (e) => { if (e.target.closest('[data-act="bn-hl"]')) e.preventDefault(); });
 function markOf(node, ed) { const el = node.nodeType === 1 ? node : node.parentElement; const m = el?.closest('mark.hl-r'); return m && ed.contains(m) ? m : null; }
 function unwrapMark(m) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); m.remove(); p.normalize(); }
 function toggleRedPen() {
@@ -570,7 +591,8 @@ function toggleRedPen() {
   const all = [...ed.querySelectorAll('mark.hl-r')].filter((m) => { const rr = document.createRange(); rr.selectNodeContents(m); return range.compareBoundaryPoints(Range.END_TO_START, rr) < 0 && range.compareBoundaryPoints(Range.START_TO_END, rr) > 0; });
   if (all.length) {
     const anchor = range.cloneRange();
-    all.forEach(unwrapMark);
+    // v1.10.0: a red mark that also carries a colour keeps the colour when the red pen is removed.
+    all.forEach((m) => { if (/\bhl-[ygbp]\b/.test(m.className)) m.classList.remove('hl-r'); else unwrapMark(m); });
     try { sel.removeAllRanges(); sel.addRange(anchor); bnRange = anchor.cloneRange(); } catch { bnRange = null; }
   } else {
     const frag = range.extractContents();
@@ -579,6 +601,63 @@ function toggleRedPen() {
     const r = document.createRange(); r.selectNodeContents(mk); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange();
   }
   ed.normalize();
+  saveBackNotes(ed);
+}
+
+
+// ---------- v1.10.0 Back notes highlighters (yellow, green, blue, pink) ----------
+const BN_COLOURS = ['y', 'g', 'b', 'p'];
+const bnColourOf = (m) => { const c = /\bhl-([ygbp])\b/.exec(m.className || ''); return c ? c[1] : null; };
+function bnColourAt(node, ed, col) {
+  let n = node.nodeType === 1 ? node : node.parentElement;
+  while (n && n !== ed) { if (n.tagName === 'MARK' && bnColourOf(n) === col) return n; n = n.parentElement; }
+  return null;
+}
+function bnColourAncestor(node, ed) {
+  let n = node.nodeType === 1 ? node : node.parentElement;
+  while (n && n !== ed) { if (n.tagName === 'MARK' && bnColourOf(n)) return n; n = n.parentElement; }
+  return null;
+}
+// Drop colour `col` (or every colour if col is null) from marks inside root, keeping any red pen.
+function bnStripColour(root, col) {
+  for (const m of [...root.querySelectorAll('mark')]) {
+    const c = bnColourOf(m);
+    if (!c || (col && c !== col)) continue;
+    m.classList.remove('hl-' + c);
+    if (!m.classList.contains('hl-r')) unwrapMark(m);
+  }
+}
+function toggleBnHighlight(col) {
+  const ed = document.getElementById('ted-bn-ed'); if (!ed || !BN_COLOURS.includes(col)) return;
+  const range = bnSelIn(ed) || (bnRange && ed.contains(bnRange.commonAncestorContainer) ? bnRange : null);
+  ed.focus({ preventScroll: true });
+  if (!range || range.collapsed) { toast('Select some words first, then tap a highlighter.'); return; }
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  // Same rule as the manuscript: if the selection starts inside this colour, the tap removes it; otherwise it applies it.
+  const had = !!bnColourAt(range.startContainer, ed, col);
+  const outer = bnColourAncestor(range.startContainer, ed);
+  const frag = range.extractContents();
+  const box = document.createElement('span'); box.appendChild(frag);
+  let node;
+  if (had) { bnStripColour(box, col); node = box; }
+  else {
+    bnStripColour(box, null);   // one colour at a time
+    const mk = document.createElement('mark'); mk.className = 'hl-' + col;
+    while (box.firstChild) mk.appendChild(box.firstChild);
+    node = mk;
+  }
+  const kids = [...node.childNodes];
+  // The selection sat inside a colour mark, so the mark itself stayed in the editor around the extracted text.
+  // Split that mark so the changed text lands outside it (red pen marks around it are kept).
+  if (outer) insertSplitting(range, node, outer);
+  else range.insertNode(node);
+  for (const m of [...ed.querySelectorAll('mark')]) if (!m.textContent && !m.querySelector('br')) m.remove();   // empty leftovers
+  if (node === box) unwrapMark(box);
+  ed.normalize();
+  try {
+    const live = kids.filter((k) => k.isConnected);
+    if (live.length) { const r = document.createRange(); r.setStartBefore(live[0]); r.setEndAfter(live[live.length - 1]); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange(); }
+  } catch { bnRange = null; }
   saveBackNotes(ed);
 }
 

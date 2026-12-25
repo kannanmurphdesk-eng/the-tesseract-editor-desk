@@ -90,3 +90,17 @@ mark.hl-p { background: #f8cfe0; color: inherit; border-radius: 2px; }
 /* v1.9.0: approved paragraphs show their text in dark green (#1b5e20, about 7.9:1 on white). Not approved stays black. */
 .ted-ms-blk.is-approved > .ted-p, .ted-ms-blk.is-approved > .ted-h2, .ted-ms-blk.is-approved > .ted-h3, .ted-ms-blk.is-approved > .ted-quote { color: #1b5e20; }
 .ted-ms-blk.is-approved > .ted-p.ted-dropcap::first-letter { color: #1b5e20; }
+/* v1.10.0: Back notes highlighters next to Red pen, and Delete under a tapped paragraph or sub-heading. */
+.ted-bnp-bar { align-items: center; gap: 6px; flex-wrap: wrap; }
+.ted-bnp-hl { width: 28px; height: 28px; min-width: 28px !important; border: 1px solid rgba(27,42,74,.18); border-radius: 50%; padding: 0; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.ted-bnp-hl.hl-y { background: #fff1a3; } .ted-bnp-hl.hl-g { background: #c9ecc4; } .ted-bnp-hl.hl-b { background: #c6e2f5; } .ted-bnp-hl.hl-p { background: #f8cfe0; }
+.ted-bnp-hl[aria-pressed="true"] { outline: 2px solid var(--ted-navy); outline-offset: 1px; }
+.ted-bnp-ed mark.hl-y { background: #fff1a3; color: inherit; border-radius: 2px; }
+.ted-bnp-ed mark.hl-g { background: #c9ecc4; color: inherit; border-radius: 2px; }
+.ted-bnp-ed mark.hl-b { background: #c6e2f5; color: inherit; border-radius: 2px; }
+.ted-bnp-ed mark.hl-p { background: #f8cfe0; color: inherit; border-radius: 2px; }
+/* Red pen over a colour: the colour stays, and the red pen shows as red text with a red underline. */
+.ted-bnp-ed mark.hl-r.hl-y, .ted-bnp-ed mark.hl-r.hl-g, .ted-bnp-ed mark.hl-r.hl-b, .ted-bnp-ed mark.hl-r.hl-p { color: #8e241d; text-decoration: underline; text-decoration-color: #c0392b; text-underline-offset: 2px; }
+.ted-ms-del { color: #a3322a; border-color: #e3b4b0; }
+/* v1.10.0: the tapped paragraph's controls wrap onto a second line when Delete does not fit (phones). */
+@media (max-width: 520px) { .ted-ms-foot { flex-wrap: wrap; row-gap: 6px; } }
