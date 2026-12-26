@@ -50,14 +50,18 @@ function paraHtml(b) {
 }
 export function editorHtml(b, isNew = false) {
   const field = b.polished && b.polished.trim() ? 'polished' : 'raw';
+  // v1.12.0: a paragraph stored with "> " at the start of its lines is a quotation. The marker is not shown in the editor.
+  const quoted = /^>\s?/.test(b[field] || '');
   const hl = (k, name) => '<button type="button" class="ted-fmt-hl hl-' + k[1] + '" data-fmt="' + k + '" aria-label="Highlight ' + name + '" title="Highlight ' + name + '"></button>';
   return '<div class="ted-fmt" role="toolbar" aria-label="Formatting">' +
     '<button type="button" data-fmt="b" aria-label="Bold" title="Bold"><b>B</b></button>' +
     '<button type="button" data-fmt="i" aria-label="Italic" title="Italic"><i>I</i></button>' +
+    // v1.12.0: Quote turns the paragraph being edited into a quotation, and back again.
+    '<button type="button" class="ted-fmt-quote" data-fmt="q" aria-pressed="' + quoted + '" aria-label="Quote" title="Quote">&#10077; Quote</button>' +
     '<button type="button" data-fmt="s" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button>' +
     '<span class="ted-fmt-sep"></span>' + hl('hy', 'yellow') + hl('hg', 'green') + hl('hb', 'blue') + hl('hp', 'pink') +
     '<button type="button" class="ted-fmt-clear" data-fmt="clear" title="Clear formatting">Clear</button></div>' +
-    '<div class="ted-ms-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Paragraph text" data-field="' + field + '" spellcheck="true">' + (fmtHtml(b[field]) || '<br>') + '</div>' +
+    '<div class="ted-ms-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Paragraph text" data-field="' + field + '" data-quote="' + (quoted ? '1' : '0') + '" spellcheck="true">' + (fmtHtml(quoted ? b[field].replace(/^>\s?/gm, '') : b[field]) || '<br>') + '</div>' +
     '<div class="ted-ms-editfoot"><span class="ted-ms-hint">Select words, then tap a format.</span><span class="ted-ms-editbtns"><button type="button" class="ted-ms-btn" data-act="ms-cancel">Cancel</button><button type="button" class="ted-ms-btn ted-ms-done" data-act="ms-done">' + (isNew ? 'Save' : 'Done') + '</button></span></div>';
 }
 

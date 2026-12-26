@@ -112,3 +112,13 @@ mark.hl-p { background: #f8cfe0; color: inherit; border-radius: 2px; }
 @media (max-width: 640px) { .ted-bnp-bar { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; } }
 /* Keep text that the browser scrolls into view (caret, selection, find) below the top bar and the stuck toolbar. */
 html:has(.ted-bnp) { scroll-padding-top: calc(50px + env(safe-area-inset-top, 0px) + 54px); }
+
+/* v1.12.0: Quote on the manuscript toolbar, and Italic and Quote on the Back notes toolbar. */
+.ted-fmt-quote, .ted-bnp-fmt { font-family: var(--ted-sans) !important; font-size: 13px !important; padding: 0 10px; cursor: pointer; }
+.ted-bnp-fmt { height: 30px; border: 1px solid var(--ted-rule); background: #fff; border-radius: 999px; color: var(--ted-ink); font-family: var(--ted-serif) !important; font-size: 15px !important; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.ted-bnp-fmt[data-act="bn-italic"] { min-width: 34px; padding: 0 8px; }
+.ted-fmt-quote[aria-pressed="true"], .ted-bnp-fmt[aria-pressed="true"] { background: #e6ebf5; border-color: var(--ted-navy); color: var(--ted-navy); }
+.ted-ms-ed[data-quote="1"] { border-left: 4px solid var(--ted-navy); background: #f6f7fb; font-style: italic; padding-left: 14px; }
+.ted-ms-ed[data-quote="1"] i, .ted-ms-ed[data-quote="1"] em { font-style: normal; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.ted-bnp-ed blockquote.ted-bn-quote { margin: .6em 0 .6em .4em; padding: .1em 0 .1em .9em; border-left: 3px solid var(--ted-navy); font-style: italic; color: var(--ted-ink-2); }
+.ted-bnp-ed blockquote.ted-bn-quote i, .ted-bnp-ed blockquote.ted-bn-quote em { font-style: normal; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }

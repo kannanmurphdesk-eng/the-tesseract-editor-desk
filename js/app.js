@@ -168,11 +168,27 @@ function insertSplitting(range, node, outer) {
     if (!tail.childNodes.length) tail.remove();
   }
 }
+// v1.12.0: editor -> stored codes, adding the "> " quotation marker on every line while Quote is on.
+function msCodes(ed) {
+  const codes = FMT.htmlToCodes(ed);
+  if (ed.dataset.quote !== '1' || !codes.trim()) return codes;
+  return codes.split('\n').map((l) => '> ' + l).join('\n');
+}
 function applyFormat(btn) {
   const host = btn.closest('.ted-blk'), ed = host?.querySelector('.ted-ms-ed'); if (!ed) return;
   const kind = btn.dataset.fmt;
   ed.focus({ preventScroll: true });
   const range = editorRange(ed);
+  // v1.12.0: Quote applies to the whole paragraph, so it does not need a selection.
+  if (kind === 'q') {
+    const c = blockCtx(ed);
+    if (c && c.b.type !== 'para') { toast('Quote is for paragraphs.'); return; }
+    const on = ed.dataset.quote !== '1';
+    ed.dataset.quote = on ? '1' : '0';
+    btn.setAttribute('aria-pressed', String(on));
+    ed.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   if (!range) return;
   if (kind === 'clear') {
     if (range.collapsed) { // nothing selected: clear the whole paragraph
@@ -243,7 +259,8 @@ pageEl.addEventListener('input', (e) => {
   const c = blockCtx(t); if (!c) return;
   const { b, host } = c;
   if (t.dataset.field) {
-    b[t.dataset.field] = t.classList.contains('ted-ms-ed') ? FMT.htmlToCodes(t) : FMT.cleanText(t.value);
+    // v1.12.0: a paragraph marked Quote is stored with "> " at the start of each line (the marker the reading view already understands).
+    b[t.dataset.field] = t.classList.contains('ted-ms-ed') ? msCodes(t) : FMT.cleanText(t.value);
     // Approval is checked when the edit is finished (Done), not on every keystroke.
     if (!t.classList.contains('ted-ms-ed')) autosize(t); touch(b, t.dataset.field);
   } else if (t.hasAttribute('data-notefield')) {
@@ -334,6 +351,8 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.fmt) { applyFormat(t); return; }
   if (t.dataset.act === 'bn-red') { toggleRedPen(); return; }
   if (t.dataset.act === 'bn-hl') { toggleBnHighlight(t.dataset.hl); return; }
+  if (t.dataset.act === 'bn-italic') { toggleBnItalic(); return; }
+  if (t.dataset.act === 'bn-quote') { toggleBnQuote(); return; }
   if (t.dataset.act === 'ms-add-para') {
     const c = blockCtx(t);
     if (editingId) finishEdit(false);
@@ -577,8 +596,8 @@ document.addEventListener('selectionchange', () => {
   if (r) for (const hb of pageEl.querySelectorAll('.ted-bnp-hl')) { const col = hb.dataset.hl; hb.setAttribute('aria-pressed', String(!r.collapsed && !!bnColourAt(r.startContainer, ed, col))); }
 });
 // Keep the selection when the Red pen button is pressed (mouse and touch).
-pageEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act="bn-red"], [data-act="bn-hl"]')) e.preventDefault(); });
-pageEl.addEventListener('mousedown', (e) => { if (e.target.closest('[data-act="bn-hl"]')) e.preventDefault(); });
+pageEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act="bn-red"], [data-act="bn-hl"], [data-act="bn-italic"], [data-act="bn-quote"]')) e.preventDefault(); });
+pageEl.addEventListener('mousedown', (e) => { if (e.target.closest('[data-act="bn-hl"], [data-act="bn-italic"], [data-act="bn-quote"]')) e.preventDefault(); });
 function markOf(node, ed) { const el = node.nodeType === 1 ? node : node.parentElement; const m = el?.closest('mark.hl-r'); return m && ed.contains(m) ? m : null; }
 function unwrapMark(m) { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); m.remove(); p.normalize(); }
 function toggleRedPen() {
@@ -657,6 +676,139 @@ function toggleBnHighlight(col) {
   try {
     const live = kids.filter((k) => k.isConnected);
     if (live.length) { const r = document.createRange(); r.setStartBefore(live[0]); r.setEndAfter(live[live.length - 1]); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange(); }
+  } catch { bnRange = null; }
+  saveBackNotes(ed);
+}
+
+// ---------- v1.12.0 Back notes: Italic and Quote ----------
+const bnRangeNow = (ed) => bnSelIn(ed) || (bnRange && ed.contains(bnRange.commonAncestorContainer) ? bnRange : null);
+const bnItalicAt = (node, ed) => { let n = node.nodeType === 1 ? node : node.parentElement; while (n && n !== ed) { if (n.tagName === 'I' || n.tagName === 'EM') return n; n = n.parentElement; } return null; };
+// Move node out of every <i>/<em> around it. Ancestors between the node and the italic (marks) move out together with it, so they stay on the text.
+function liftOutOfItalics(node, ed) {
+  for (;;) {
+    let it = node.parentElement;
+    while (it && it !== ed && it.tagName !== 'I' && it.tagName !== 'EM') it = it.parentElement;
+    if (!it || it === ed) return;
+    let branch = node;
+    while (branch.parentNode !== it) branch = branch.parentNode;
+    const tail = it.cloneNode(false);
+    while (branch.nextSibling) tail.appendChild(branch.nextSibling);
+    const head = it.cloneNode(false);
+    while (it.firstChild && it.firstChild !== branch) head.appendChild(it.firstChild);
+    const par = it.parentNode;
+    if (head.childNodes.length) par.insertBefore(head, it);
+    par.insertBefore(branch, it);
+    if (tail.childNodes.length) par.insertBefore(tail, it);
+    it.remove();
+  }
+}
+function toggleBnItalic() {
+  const ed = document.getElementById('ted-bn-ed'); if (!ed) return;
+  const range = bnRangeNow(ed);
+  ed.focus({ preventScroll: true });
+  if (!range) { toast('Tap in the notes first, then tap Italic.'); return; }
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  if (range.collapsed) {
+    // no words selected: switch italic on or off for the words typed next
+    document.execCommand('italic');
+  } else {
+    // Italic is on when the selection starts inside italics, or when the selection covers italic words (e.g. a red-pen mark wrapped around the italics).
+    const active = bnItalicAt(range.startContainer, ed) || [...ed.querySelectorAll('i, em')].find((el) => el.textContent && range.intersectsNode(el) && el.contains(range.startContainer) && el.contains(range.endContainer)) || null;
+    const frag = range.extractContents();
+    const box = document.createElement('span'); box.appendChild(frag);
+    let node;
+    if (active) { box.querySelectorAll('i, em').forEach(unwrap); node = box; }
+    else { const it = document.createElement('i'); while (box.firstChild) it.appendChild(box.firstChild); node = it; }
+    const kids = [...node.childNodes];
+    // Put the text back where it was, then lift it out of any italics around it, keeping the marks (red pen, colour) that sit between.
+    range.insertNode(node);
+    if (active) liftOutOfItalics(node, ed);
+    if (node === box) unwrap(box);
+    for (const x of [...ed.querySelectorAll('i, em')]) if (!x.textContent && !x.querySelector('br')) x.remove();
+    try {
+      const live = kids.filter((k) => k.isConnected);
+      if (live.length) { const r = document.createRange(); r.setStartBefore(live[0]); r.setEndAfter(live[live.length - 1]); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange(); }
+    } catch { bnRange = null; }
+  }
+  ed.normalize();
+  saveBackNotes(ed);
+}
+const BN_LINE_BLOCKS = new Set(['DIV', 'P', 'LI', 'PRE', 'H1', 'H2', 'H3', 'H4']);
+// Split the notes into visual lines. Each line is a list of boundary points {node, offset} in document order.
+function bnVisualLines(ed) {
+  const lines = [[]];
+  const add = (pt) => lines[lines.length - 1].push(pt);
+  const brk = () => { if (lines[lines.length - 1].length) lines.push([]); };
+  const walk = (node) => {
+    for (const ch of node.childNodes) {
+      if (ch.nodeType === 3) {
+        const v = ch.nodeValue;
+        for (let k = 0; k < v.length; k++) { if (v[k] === '\n') brk(); else add({ node: ch, offset: k, end: k + 1 }); }
+        continue;
+      }
+      if (ch.nodeType !== 1) continue;
+      if (ch.tagName === 'BR') { lines.push([]); continue; }
+      const blk = BN_LINE_BLOCKS.has(ch.tagName) || ch.tagName === 'BLOCKQUOTE';
+      if (blk) brk();
+      if (BN_LINE_BLOCKS.has(ch.tagName) && ch.childNodes.length === 1 && ch.firstChild.nodeName === 'BR') { lines.push([]); continue; }
+      walk(ch);
+      if (blk && ch.nextSibling) brk();
+    }
+  };
+  walk(ed);
+  return lines.filter((l, i) => l.length || i < lines.length - 1);
+}
+const bnQuoteOf = (pt, ed) => { let n = pt.node.nodeType === 1 ? pt.node : pt.node.parentElement; while (n && n !== ed) { if (n.tagName === 'BLOCKQUOTE') return n; n = n.parentElement; } return null; };
+function bnPointRange(pts) {
+  const r = document.createRange();
+  const a = pts[0], z = pts[pts.length - 1];
+  r.setStart(a.node, a.offset); r.setEnd(z.node, z.end);
+  return r;
+}
+function toggleBnQuote() {
+  const ed = document.getElementById('ted-bn-ed'); if (!ed) return;
+  const range = bnRangeNow(ed);
+  ed.focus({ preventScroll: true });
+  if (!range) { toast('Tap in the notes first, then tap Quote.'); return; }
+  const lines = bnVisualLines(ed);
+  const touched = [];
+  lines.forEach((pts, i) => {
+    if (!pts.length) {
+      // blank line: touched only when the caret is on it
+      return;
+    }
+    const lr = bnPointRange(pts);
+    const hit = range.collapsed
+      ? range.compareBoundaryPoints(Range.START_TO_END, lr) >= 0 && range.compareBoundaryPoints(Range.END_TO_START, lr) <= 0
+      : range.compareBoundaryPoints(Range.END_TO_START, lr) < 0 && range.compareBoundaryPoints(Range.START_TO_END, lr) > 0;
+    if (hit) touched.push(i);
+  });
+  if (!touched.length) {
+    // caret on a blank line, or empty notes: insert an empty quotation line to type into
+    if (!ed.textContent.trim() && !ed.querySelector('blockquote')) {
+      const bq = document.createElement('blockquote'); bq.className = 'ted-bn-quote'; bq.appendChild(document.createElement('br'));
+      ed.appendChild(bq);
+      const r = document.createRange(); r.setStart(bq, 0); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange();
+      saveBackNotes(ed);
+    } else toast('Put the cursor on the line to quote, then tap Quote.');
+    return;
+  }
+  const allQuoted = touched.every((i) => lines[i].every((pt) => bnQuoteOf(pt, ed)));
+  // Work from the stored codes, line by line, so highlights and italic on those lines are kept.
+  const codes = BN.bnCodesFromDom(ed).split('\n');
+  // Map visual lines to stored lines: both are in the same order.
+  for (const i of touched) {
+    if (i >= codes.length) continue;
+    if (allQuoted) codes[i] = codes[i].replace(/^>(?: |$)/, '');
+    else if (!/^>(?: |$)/.test(codes[i])) codes[i] = '> ' + codes[i];
+  }
+  ed.innerHTML = BN.bnHtml(codes.join('\n')) || '';
+  // put the caret at the end of the last touched line
+  try {
+    const after = bnVisualLines(ed)[touched[touched.length - 1]];
+    const sel = getSelection();
+    if (after && after.length) { const r = bnPointRange(after); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); bnRange = r.cloneRange(); }
+    else bnRange = null;
   } catch { bnRange = null; }
   saveBackNotes(ed);
 }
