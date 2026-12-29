@@ -48,6 +48,8 @@ export function normalise(data) {
   if (!data || data.format !== FORMAT || !Array.isArray(data.chapters)) throw new Error('This file is not a Tesseract Editor Desk export.');
   const base = emptyBook();
   base.book = { ...base.book, ...(data.book || {}) };
+  // v1.13.0 Back notes inbox: ids of inbox notes already added, so a note is never added twice.
+  if (Array.isArray(data.inboxApplied)) base.inboxApplied = [...new Set(data.inboxApplied.filter((x) => typeof x === 'string'))].slice(-500);
   base.chapters = data.chapters.map((c, i) => ({
     id: c.id || 'ch' + pad2(i + 1), number: c.number || i + 1, title: c.title || TITLES[i] || 'Chapter ' + (i + 1),
     image: c.image || null, kind: c.kind === 'matter' ? 'matter' : undefined,

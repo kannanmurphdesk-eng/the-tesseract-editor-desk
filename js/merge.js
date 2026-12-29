@@ -1,6 +1,7 @@
 // Two-way merge of two copies of the book. Pure functions, no network, no DOM.
 // Rule: last writer wins per field (each field has its own timestamp). Nothing is overwritten wholesale.
 import { normalise, best, textHash, FORMAT } from './model.js';
+import { unionApplied } from './backnotes-inbox.js';
 
 const BF = ['raw', 'polished', 'stage', 'type', 'image', 'indexTerms'];
 export const tsOf = (o, f) => (o.t && o.t[f] != null ? o.t[f] : (o.updatedAt || o.at || 0));
@@ -103,12 +104,15 @@ export function mergeBooks(local, remote) {
   const rm = new Map(R.chapters.map((c) => [c.id, c])), lm = new Map(L.chapters.map((c) => [c.id, c]));
   const chapters = L.chapters.map((c) => (rm.has(c.id) ? mergeChapter(c, rm.get(c.id)) : c));
   for (const c of R.chapters) if (!lm.has(c.id)) chapters.push(c);
-  return { format: FORMAT, version: 3, book: L.book, chapters };
+  const out = { format: FORMAT, version: 3, book: L.book, chapters };
+  // v1.13.0: keep the union of applied inbox ids from both copies.
+  if (Array.isArray(L.inboxApplied) || Array.isArray(R.inboxApplied)) out.inboxApplied = unionApplied(L.inboxApplied, R.inboxApplied);
+  return out;
 }
 
 // Stable text form for equality checks (sorted keys, no volatile fields).
 export function canon(book) {
   const sort = (v) => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, sort(v[k])])) : v;
-  const { chapters, book: meta } = book;
-  return JSON.stringify(sort({ meta, chapters }));
+  const { chapters, book: meta, inboxApplied } = book;
+  return JSON.stringify(sort({ meta, chapters, ...(Array.isArray(inboxApplied) && inboxApplied.length ? { inboxApplied } : {}) }));
 }

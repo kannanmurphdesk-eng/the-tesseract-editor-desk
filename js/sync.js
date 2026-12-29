@@ -6,8 +6,10 @@ import * as M from './model.js';
 import * as IMG from './images.js';
 import { mergeBooks, canon } from './merge.js';
 import { applyInbox } from './inbox.js';
+import { applyBackNotesInbox } from './backnotes-inbox.js';
 
 const BOOK = '/book.json', BACKUPS = '/backups', INBOX = '/zendya-notes', MERGED = '/zendya-notes/merged', IMAGES = '/images';
+const BN_INBOX = '/inbox', BN_DONE = '/inbox/done', BN_FAILED = '/inbox/failed';
 const KEEP_BACKUPS = 20, DEBOUNCE = 5000, POLL = 120000;
 const K_LAST = 'ted.dbx.last', K_IMGS = 'ted.dbx.imgs';
 const LABEL = { synced: 'Synced', syncing: 'Syncing', offline: 'Offline', error: 'Error' };
@@ -67,7 +69,7 @@ async function run() {
 }
 
 // ---------- the sync cycle ----------
-const bookJson = (b) => JSON.stringify({ format: b.format, version: 3, savedAt: Date.now(), book: b.book, chapters: b.chapters });
+const bookJson = (b) => JSON.stringify({ format: b.format, version: 3, savedAt: Date.now(), book: b.book, chapters: b.chapters, ...(Array.isArray(b.inboxApplied) && b.inboxApplied.length ? { inboxApplied: b.inboxApplied } : {}) });
 const hashOf = (b) => M.textHash(canon(b));
 const lastInfo = () => { try { return JSON.parse(localStorage.getItem(K_LAST)) || {}; } catch { return {}; } };
 const pad = (n) => String(n).padStart(2, '0');
@@ -104,6 +106,13 @@ async function mergeInbox() {
 
 async function cycle() {
   await mergeInbox();
+  await syncBook();
+  await mergeBackNotesInbox();
+  await syncImages();
+  await uploadPendingPaths();
+}
+
+async function syncBook() {
   for (let attempt = 0; attempt < 4; attempt++) {
     const meta = await D.getMetadata(BOOK);
     if (!meta) { // nothing in Dropbox yet: upload this device's book
@@ -124,8 +133,48 @@ async function cycle() {
     try { const r = await D.upload(BOOK, bookJson(merged), { '.tag': 'update', update: meta.rev }); localStorage.setItem(K_LAST, JSON.stringify({ rev: r.rev, h: M.textHash(mc) })); break; }
     catch (e) { if (D.isConflict(e)) continue; throw e; } // someone wrote in between: merge again
   }
-  await syncImages();
-  await uploadPendingPaths();
+}
+
+// ---------- v1.13.0 Back notes inbox ----------
+// Reads /inbox/*.json, adds each note to its chapter's Back notes, then moves the file to /inbox/done/.
+// Never throws: a missing folder, a bad file or a network problem must not stop the book from loading or syncing.
+const chapterLabel = (ch) => (ch.kind === 'matter' ? ch.title : 'Chapter ' + ch.number);
+async function mergeBackNotesInbox() {
+  let entries;
+  try { entries = await D.listFolder(BN_INBOX); } catch (e) { if (!D.isNotFound(e)) console.warn('Back notes inbox', e); return; }
+  const files = entries.filter((e) => e['.tag'] === 'file' && /\.json$/i.test(e.name)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!files.length) return;
+  // Don't change the Back notes while they are being edited on this device; try again on the next sync.
+  const editing = document.activeElement;
+  if (editing && editing.id === 'ted-bn-ed') return;
+  const done = [], bad = [], perChapter = new Map();
+  let added = 0;
+  for (const f of files) {
+    const path = f.path_display || f.path_lower;
+    let data;
+    try { data = JSON.parse(await D.downloadText(path)); }
+    catch (e) { if (e instanceof SyntaxError) bad.push(path); else console.warn('Back notes inbox read', path, e); continue; }
+    let r;
+    try { r = applyBackNotesInbox(S.get(), f.name, data); } catch (e) { console.warn('Back notes inbox apply', path, e); bad.push(path); continue; }
+    if (!r.ok) { console.warn('Back notes inbox skipped', f.name, r.reason); bad.push(path); continue; }
+    done.push(path);
+    if (!r.skipped) { added++; perChapter.set(chapterLabel(r.chapter), (perChapter.get(chapterLabel(r.chapter)) || 0) + 1); }
+  }
+  if (added) {
+    S.replaceSilent(S.get());          // saved on this device
+    try { await syncBook(); }          // and in Dropbox, through the normal merge-and-save path
+    catch (e) { console.warn('Back notes inbox save', e); S.syncAdapter.push(S.get()); }
+    hooks.onApplied?.();
+    const where = [...perChapter].map(([label]) => label + ' back notes');
+    toast('Added ' + added + ' note' + (added === 1 ? '' : 's') + ' from inbox to ' + (where.length === 1 ? where[0] : where.slice(0, -1).join(', ') + ' and ' + where[where.length - 1]));
+  }
+  // Move processed files out of the inbox. If a move fails the id list still stops a second insert.
+  try {
+    if (done.length) await D.createFolder(BN_DONE);
+    for (const p of done) await D.move(p, BN_DONE + '/' + p.split('/').pop()).catch((e) => console.warn('Back notes inbox move', e));
+    if (bad.length) await D.createFolder(BN_FAILED);
+    for (const p of bad) await D.move(p, BN_FAILED + '/' + p.split('/').pop()).catch((e) => console.warn('Back notes inbox move', e));
+  } catch (e) { console.warn('Back notes inbox folders', e); }
 }
 
 // ---------- images ----------
